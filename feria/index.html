@@ -1,0 +1,1927 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Mi Feria de Sevilla — Versión 1.0</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; padding:0; height:100%; overflow:hidden; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background:#1b2a4a; color:#2b1c10;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    user-select:none; -webkit-user-select:none;
+  }
+  button { font-family:inherit; cursor:pointer; min-height:44px; }
+  #game { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+
+  /* ---------- HUD superior ---------- */
+  #hud {
+    position:fixed; top:0; left:0; right:0; z-index:20;
+    display:flex; gap:6px; align-items:stretch; flex-wrap:wrap;
+    padding: calc(6px + env(safe-area-inset-top,0px)) 8px 6px;
+    pointer-events:none;
+  }
+  .chip {
+    pointer-events:auto;
+    background:rgba(255,250,238,.94); border:2px solid #b03a2e; border-radius:14px;
+    padding:4px 10px; min-height:44px; display:flex; flex-direction:column; justify-content:center;
+    box-shadow:0 2px 8px rgba(0,0,0,.25); line-height:1.1;
+  }
+  .chip .lab { font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#8a5a2b; }
+  .chip .val { font-size:17px; font-weight:800; color:#7c241a; white-space:nowrap; }
+  #chipMoney .val { color:#1e7a34; }
+  #chipLevel { min-width:118px; flex:0 1 auto; }
+  #levelBarWrap { height:8px; background:#e8d9bd; border-radius:99px; overflow:hidden; margin-top:3px; }
+  #levelBar { height:100%; width:0%; background:linear-gradient(90deg,#e67e22,#c0392b); border-radius:99px; transition:width .4s; }
+  #hudBtns { margin-left:auto; display:flex; gap:6px; pointer-events:auto; }
+  .iconBtn {
+    width:48px; height:48px; border-radius:14px; border:2px solid #b03a2e;
+    background:rgba(255,250,238,.94); font-size:21px; display:flex; align-items:center; justify-content:center;
+    box-shadow:0 2px 8px rgba(0,0,0,.25); padding:0;
+  }
+  .iconBtn.on { background:#f9c74f; }
+  .iconBtn:active { transform:scale(.94); }
+
+  /* ---------- Barra inferior ---------- */
+  #bottomBar {
+    position:fixed; left:0; right:0; bottom:0; z-index:20;
+    display:flex; gap:8px; align-items:stretch;
+    padding:8px 10px calc(8px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:linear-gradient(transparent, rgba(43,20,8,.45) 40%);
+  }
+  #btnBuild {
+    flex:1.4; border:none; border-radius:16px; padding:10px 8px;
+    background:linear-gradient(180deg,#d64541,#a93226); color:#fff8ec;
+    font-size:19px; font-weight:800; letter-spacing:.02em;
+    box-shadow:0 4px 0 #6e1f16, 0 6px 14px rgba(0,0,0,.35);
+  }
+  #btnBuild:active { transform:translateY(3px); box-shadow:0 1px 0 #6e1f16; }
+  .barBtn {
+    flex:1; border:2px solid #b03a2e; border-radius:16px; padding:6px 4px;
+    background:rgba(255,250,238,.96); color:#7c241a; font-size:14px; font-weight:800;
+    box-shadow:0 3px 0 #8a5a2b; position:relative; line-height:1.15;
+  }
+  .barBtn small { display:block; font-size:11px; font-weight:700; color:#8a5a2b; }
+  .barBtn:active { transform:translateY(2px); box-shadow:none; }
+  .badge {
+    position:absolute; top:-7px; right:2px; background:#e67e22; color:#fff;
+    font-size:12px; font-weight:800; min-width:22px; height:22px; border-radius:99px;
+    display:flex; align-items:center; justify-content:center; padding:0 5px; border:2px solid #fff8ec;
+  }
+
+  /* ---------- Panel catálogo ---------- */
+  .sheet {
+    position:fixed; z-index:30; left:0; right:0; bottom:0;
+    max-height:62dvh; display:none; flex-direction:column;
+    background:#fff8ec; border-top:4px solid #b03a2e; border-radius:20px 20px 0 0;
+    box-shadow:0 -8px 30px rgba(0,0,0,.4);
+    padding-bottom: max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .sheet.open { display:flex; animation:sheetUp .28s ease; }
+  @keyframes sheetUp { from { transform:translateY(60px); opacity:.4; } to { transform:translateY(0); opacity:1; } }
+  .sheetHead { display:flex; align-items:center; gap:8px; padding:10px 14px 4px; }
+  .sheetHead h2 { margin:0; font-size:19px; color:#7c241a; flex:1; }
+  .closeBtn { width:44px; height:44px; border-radius:12px; border:2px solid #d8c49a; background:#fff; font-size:18px; font-weight:800; color:#7c241a; padding:0; }
+  #tabs { display:flex; gap:6px; padding:6px 12px; }
+  .tab {
+    flex:1; border:2px solid #d8c49a; background:#fff; border-radius:12px;
+    font-size:15px; font-weight:800; color:#8a5a2b; padding:8px 2px;
+  }
+  .tab.on { background:#b03a2e; border-color:#b03a2e; color:#fff8ec; }
+  #catalogGrid {
+    overflow-y:auto; padding:6px 12px 16px;
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px;
+    -webkit-overflow-scrolling:touch;
+  }
+  .card {
+    text-align:left; border:2px solid #e3cf9f; background:#fffdf6; border-radius:16px;
+    padding:10px; display:flex; flex-direction:column; gap:3px; min-height:44px;
+  }
+  .card:active { transform:scale(.98); }
+  .card .swatch { height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:24px; }
+  .card .cname { font-size:15px; font-weight:800; color:#4a2c14; line-height:1.15; }
+  .card .cdesc { font-size:12px; color:#8a6a45; line-height:1.25; }
+  .card .cmeta { font-size:12px; font-weight:700; color:#6b4a26; }
+  .card .cprice { font-size:16px; font-weight:800; color:#1e7a34; }
+  .card.locked { opacity:.62; }
+  .card.locked .cprice { color:#8a5a2b; }
+  .card.poor .cprice { color:#c0392b; }
+
+  /* ---------- Barra de colocar / selección ---------- */
+  #placeBar, #selBar {
+    position:fixed; z-index:25; left:10px; right:10px;
+    bottom: calc(84px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:rgba(255,248,236,.97); border:3px solid #1e7a34; border-radius:18px;
+    padding:10px 12px; box-shadow:0 8px 24px rgba(0,0,0,.35);
+    display:none; align-items:center; gap:8px; flex-wrap:wrap;
+  }
+  #selBar { border-color:#b03a2e; }
+  #placeBar.show, #selBar.show { display:flex; }
+  .barInfo { flex:1 1 140px; min-width:130px; }
+  .barInfo .t { font-size:16px; font-weight:800; color:#4a2c14; }
+  .barInfo .s { font-size:12.5px; color:#8a6a45; line-height:1.3; }
+  .actBtn { border:none; border-radius:13px; padding:10px 14px; font-size:15px; font-weight:800; color:#fff; background:#1e7a34; box-shadow:0 3px 0 #14532a; }
+  .actBtn:active { transform:translateY(2px); box-shadow:none; }
+  .actBtn:disabled { background:#b9a888; box-shadow:0 3px 0 #8a7a5a; }
+  .ghostBtn { border:2px solid #d8c49a; background:#fff; color:#7c241a; border-radius:13px; padding:9px 13px; font-size:15px; font-weight:800; }
+  .sellBtn { background:#e67e22; box-shadow:0 3px 0 #9c5410; }
+  #selNameRow { display:none; gap:6px; width:100%; }
+  #selNameRow.show { display:flex; }
+  #selNameInput {
+    flex:1; min-height:44px; border:2px solid #d8c49a; border-radius:12px; padding:8px 12px;
+    font-size:16px; font-family:inherit; background:#fff; color:#4a2c14; min-width:0;
+  }
+
+  /* ---------- Misiones ---------- */
+  #missionList { overflow-y:auto; padding:6px 14px 18px; }
+  .mission { display:flex; gap:10px; align-items:center; padding:10px 4px; border-bottom:1px dashed #e3cf9f; }
+  .mission .mIco { font-size:24px; width:40px; text-align:center; }
+  .mission .mTxt { flex:1; }
+  .mission .mTxt b { color:#4a2c14; font-size:15px; }
+  .mission .mTxt span { display:block; font-size:12.5px; color:#8a6a45; }
+  .mission .mRew { font-weight:800; color:#1e7a34; white-space:nowrap; }
+  .mission.done { opacity:.55; }
+  .mission.done .mRew { color:#8a5a2b; }
+
+  /* ---------- Toast ---------- */
+  #toast {
+    position:fixed; z-index:60; left:50%; top:calc(64px + env(safe-area-inset-top,0px));
+    transform:translate(-50%,-16px); max-width:min(92vw,480px);
+    background:#2b1c10; color:#fff3d6; border:2px solid #f9c74f; border-radius:16px;
+    padding:11px 16px; font-size:15px; font-weight:700; text-align:center;
+    opacity:0; pointer-events:none; transition:opacity .25s, transform .25s;
+    box-shadow:0 8px 24px rgba(0,0,0,.4); line-height:1.35;
+  }
+  #toast.show { opacity:1; transform:translate(-50%,0); }
+
+  /* ---------- Modales / inicio ---------- */
+  .overlay {
+    position:fixed; inset:0; z-index:50; display:none;
+    align-items:center; justify-content:center; padding:16px;
+    background:rgba(20,12,30,.55);
+  }
+  .overlay.show { display:flex; }
+  .modal {
+    background:#fff8ec; border:3px solid #b03a2e; border-radius:22px;
+    max-width:440px; width:100%; padding:20px; text-align:center;
+    box-shadow:0 16px 44px rgba(0,0,0,.45); max-height:92dvh; overflow-y:auto;
+  }
+  .modal h2 { margin:0 0 8px; color:#7c241a; font-size:23px; }
+  .modal p { margin:6px 0; font-size:15px; line-height:1.5; color:#5a3d20; }
+  .modal .row { display:flex; gap:10px; margin-top:16px; }
+  .modal .row button { flex:1; }
+  .bigBtn {
+    border:none; border-radius:16px; padding:14px 18px; width:100%;
+    background:linear-gradient(180deg,#d64541,#a93226); color:#fff8ec;
+    font-size:19px; font-weight:800; box-shadow:0 4px 0 #6e1f16; margin-top:10px;
+  }
+  .bigBtn:active { transform:translateY(3px); box-shadow:none; }
+  .bigBtn.green { background:linear-gradient(180deg,#27ae60,#1e7a34); box-shadow:0 4px 0 #14532a; }
+  .bigBtn.plain { background:#fff; color:#7c241a; border:2px solid #d8c49a; box-shadow:0 4px 0 #d8c49a; font-size:16px; padding:11px; }
+
+  #startScreen {
+    position:fixed; inset:0; z-index:70; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; padding:20px 16px calc(20px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:linear-gradient(180deg,#2c3e70 0%,#7a4a7e 34%,#e8836b 58%,#f7c873 78%,#e9b96a 100%);
+    overflow-y:auto; text-align:center;
+  }
+  #startScreen.hide { display:none; }
+  .farolillos {
+    width:min(560px,96vw); height:34px; margin-bottom:2px;
+    background:
+      radial-gradient(circle at 10px 16px, #ff5964 7px, transparent 8px),
+      radial-gradient(circle at 46px 24px, #ffe74c 7px, transparent 8px),
+      radial-gradient(circle at 82px 16px, #6bf178 7px, transparent 8px),
+      radial-gradient(circle at 118px 24px, #35a7ff 7px, transparent 8px);
+    background-size:144px 34px; background-repeat:repeat-x;
+  }
+  .portada {
+    width:min(460px,94vw); border:6px solid #fff3d6; border-bottom:none;
+    border-radius:120px 120px 0 0; padding:26px 18px 14px;
+    background:linear-gradient(180deg, rgba(176,58,46,.92), rgba(140,40,32,.92));
+    box-shadow:0 0 0 4px #b03a2e, 0 18px 40px rgba(0,0,0,.35), inset 0 0 34px rgba(249,199,79,.55);
+  }
+  .portada .feria { font-size:13px; font-weight:800; letter-spacing:.34em; color:#ffe9a8; text-transform:uppercase; }
+  .portada h1 {
+    margin:4px 0 2px; font-size:clamp(32px,9vw,52px); line-height:1.05; color:#fff8ec;
+    text-shadow:0 3px 0 #6e1f16, 0 0 22px rgba(249,199,79,.8);
+  }
+  .portada .version {
+    display:inline-block; margin-top:8px; background:#f9c74f; color:#6e1f16;
+    font-weight:800; font-size:15px; padding:4px 16px; border-radius:99px;
+  }
+  .portada p { color:#ffe9d2; font-size:15px; line-height:1.45; margin:12px 2px 4px; }
+  #startBtns { width:min(460px,94vw); }
+  #startBtns .bigBtn { font-size:21px; padding:16px; }
+  .startNote { color:#fff3d6; font-size:13px; margin-top:12px; text-shadow:0 1px 4px rgba(0,0,0,.5); line-height:1.5; }
+  .howto { text-align:left; margin:10px auto 0; max-width:400px; }
+  .howto li { margin:7px 0; font-size:15px; line-height:1.45; color:#5a3d20; }
+
+  /* ---------- Horizontal / escritorio ---------- */
+  @media (min-width:760px) {
+    .sheet { left:auto; width:400px; top:0; bottom:0; max-height:none; border-radius:0; border-top:none; border-left:4px solid #b03a2e; }
+    .sheet.open { animation:sheetSide .28s ease; }
+    @keyframes sheetSide { from { transform:translateX(60px); opacity:.4; } to { transform:translateX(0); opacity:1; } }
+    #placeBar, #selBar { left:50%; right:auto; transform:translateX(-50%); width:min(620px,94vw); }
+    #bottomBar { left:50%; right:auto; transform:translateX(-50%); width:min(640px,96vw); border-radius:20px 20px 0 0; }
+  }
+  @media (max-height:500px) and (orientation:landscape) {
+    .chip { min-height:38px; padding:2px 8px; }
+    .chip .val { font-size:14px; }
+    .iconBtn { width:42px; height:42px; font-size:18px; }
+    #btnBuild { font-size:16px; padding:7px; }
+    .barBtn { font-size:12.5px; padding:4px 2px; }
+    #placeBar, #selBar { bottom: calc(66px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+    .sheet { max-height:88dvh; }
+    .portada h1 { font-size:34px; }
+    .portada { padding-top:14px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Recinto de tu feria"></canvas>
+
+<div id="hud">
+  <div class="chip" id="chipMoney"><span class="lab">Dinero</span><span class="val" id="hudMoney">0 €</span></div>
+  <div class="chip"><span class="lab">Ingresos</span><span class="val" id="hudIncome">0 €/s</span></div>
+  <div class="chip"><span class="lab">Visitantes</span><span class="val" id="hudVisitors">0</span></div>
+  <div class="chip"><span class="lab">Día de feria</span><span class="val" id="hudDay">1</span></div>
+  <div class="chip" id="chipLevel">
+    <span class="lab" id="hudLevelLab">Nivel 1</span>
+    <div id="levelBarWrap"><div id="levelBar"></div></div>
+  </div>
+  <div id="hudBtns">
+    <button class="iconBtn" id="btnDayNight" title="Día / noche / automático" aria-label="Cambiar día y noche">🌤️</button>
+    <button class="iconBtn" id="btnAlumbrao" title="¡El alumbrao!" aria-label="Encender el alumbrao">✨</button>
+    <button class="iconBtn" id="btnSound" title="Sonido" aria-label="Activar o quitar el sonido">🔇</button>
+    <button class="iconBtn" id="btnQuality" title="Calidad alta o media" aria-label="Cambiar calidad">⚙️</button>
+  </div>
+</div>
+
+<div id="bottomBar">
+  <button id="btnBuild">🏗️ Construir</button>
+  <button class="barBtn" id="btnMissions">🎯 Misiones<span class="badge" id="missionBadge" style="display:none">!</span></button>
+  <button class="barBtn" id="btnExpand">🗺️ Terreno<small id="expandPrice"></small></button>
+  <button class="barBtn" id="btnHelp">❓ Ayuda</button>
+</div>
+
+<div id="placeBar" role="dialog" aria-label="Colocar construcción">
+  <div class="barInfo">
+    <div class="t" id="placeTitle">Colocar</div>
+    <div class="s" id="placeHint">Toca una casilla libre del albero y luego confirma.</div>
+  </div>
+  <button class="ghostBtn" id="btnRotate">🔄 Girar</button>
+  <button class="ghostBtn" id="btnCancelPlace">✖ Cancelar</button>
+  <button class="actBtn" id="btnConfirmPlace" disabled>✓ Colocar</button>
+</div>
+
+<div id="selBar" role="dialog" aria-label="Construcción seleccionada">
+  <div class="barInfo">
+    <div class="t" id="selTitle">Caseta</div>
+    <div class="s" id="selInfo"></div>
+  </div>
+  <button class="ghostBtn" id="btnMove">✋ Mover</button>
+  <button class="ghostBtn" id="btnRotateSel">🔄 Girar</button>
+  <button class="actBtn sellBtn" id="btnSell">Vender</button>
+  <button class="ghostBtn" id="btnCloseSel" aria-label="Cerrar selección">✖</button>
+  <div id="selNameRow">
+    <input id="selNameInput" maxlength="26" placeholder="Nombre de la caseta" aria-label="Nombre de la caseta">
+    <button class="actBtn" id="btnRename">Guardar nombre</button>
+  </div>
+</div>
+
+<section class="sheet" id="catalogSheet" aria-label="Catálogo de construcción">
+  <div class="sheetHead"><h2>¿Qué montamos?</h2><button class="closeBtn" id="btnCloseCatalog" aria-label="Cerrar catálogo">✖</button></div>
+  <div id="tabs">
+    <button class="tab on" data-tab="casetas">🎪 Casetas</button>
+    <button class="tab" data-tab="atracciones">🎡 Atracciones</button>
+    <button class="tab" data-tab="puestos">🍩 Puestos y más</button>
+  </div>
+  <div id="catalogGrid"></div>
+</section>
+
+<section class="sheet" id="missionSheet" aria-label="Misiones">
+  <div class="sheetHead"><h2>🎯 Misiones de la feria</h2><button class="closeBtn" id="btnCloseMissions" aria-label="Cerrar misiones">✖</button></div>
+  <div id="missionList"></div>
+</section>
+
+<div id="toast" role="status"></div>
+
+<div class="overlay" id="tutorialOverlay">
+  <div class="modal">
+    <h2 id="tutTitle">¡Bienvenido a tu feria!</h2>
+    <p id="tutText"></p>
+    <div class="row">
+      <button class="ghostBtn" id="btnTutSkip">Saltar</button>
+      <button class="actBtn" id="btnTutNext">Siguiente ➜</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="confirmOverlay">
+  <div class="modal">
+    <h2 id="confirmTitle">¿Seguro?</h2>
+    <p id="confirmText"></p>
+    <div class="row">
+      <button class="ghostBtn" id="btnConfirmNo">No, volver</button>
+      <button class="actBtn sellBtn" id="btnConfirmYes">Sí, adelante</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="helpOverlay">
+  <div class="modal">
+    <h2>Cómo se juega</h2>
+    <ul class="howto">
+      <li><b>Construir:</b> elige una caseta, atracción o puesto y toca una casilla libre para colocarlo. Las calles en cruz quedan libres para pasear.</li>
+      <li><b>Cámara:</b> arrastra con un dedo para moverla, pellizca para acercar y haz doble toque para centrarla. Con ratón: arrastra y usa la rueda.</li>
+      <li><b>Ganar dinero:</b> cada construcción da ingresos por segundo. Cuanta más popularidad, más visitantes y más ingresos.</li>
+      <li><b>Editar:</b> toca algo ya construido para moverlo, girarlo, venderlo o cambiar el nombre de la caseta.</li>
+      <li><b>El alumbrao ✨:</b> enciende todas las luces de golpe con fuegos artificiales. De noche la feria brilla.</li>
+      <li><b>Crecer:</b> sube de nivel para desbloquear piezas mejores y compra terreno cuando el recinto se llene.</li>
+    </ul>
+    <button class="bigBtn" id="btnCloseHelp">¡A montar la feria!</button>
+    <button class="bigBtn plain" id="btnReset">🗑️ Reiniciar partida</button>
+  </div>
+</div>
+
+<div id="startScreen">
+  <div class="farolillos" aria-hidden="true"></div>
+  <div class="portada">
+    <div class="feria">Feria de Abril</div>
+    <h1>Mi Feria<br>de Sevilla</h1>
+    <span class="version">Versión 1.0</span>
+    <p>Monta tus casetas y atracciones en el albero, llena las calles de farolillos y haz crecer tu feria poco a poco.</p>
+  </div>
+  <div id="startBtns">
+    <button class="bigBtn green" id="btnStart">▶ Empezar mi feria</button>
+    <button class="bigBtn plain" id="btnStartHelp">❓ Cómo se juega</button>
+  </div>
+  <div class="startNote">Funciona sin conexión · Tu partida se guarda en este dispositivo</div>
+</div>
+
+<script>
+"use strict";
+/* ================= Catálogo ================= */
+const CAT = {
+  caseta_roja:  {cat:"casetas", ico:"🎪", name:"Caseta familiar", price:400,  w:2,h:2, income:3,  pop:6,  lvl:1, desc:"Rayas rojas y blancas, como manda la tradición.", sw:"#f6d7d4"},
+  caseta_verde: {cat:"casetas", ico:"💚", name:"Caseta verde", price:750,  w:2,h:2, income:5,  pop:9,  lvl:2, desc:"Verde y blanca, con su barandilla y su rebujito.", sw:"#d3ecd9"},
+  caseta_grande:{cat:"casetas", ico:"🍷", name:"Caseta grande con terraza", price:1900, w:3,h:2, income:12, pop:17, lvl:4, desc:"Terraza con mesas para ver pasar a la gente.", sw:"#fdeec9"},
+  tiovivo: {cat:"atracciones", ico:"🎠", name:"Tiovivo", price:600,  w:3,h:3, income:8,  pop:12, lvl:1, desc:"Caballitos que suben y bajan al girar.", sw:"#ffe3ef"},
+  coches:  {cat:"atracciones", ico:"🏎️", name:"Coches de choque", price:950,  w:3,h:2, income:11, pop:14, lvl:2, desc:"¡A chocar! Con chispas en el techo.", sw:"#dbeafe"},
+  rana:    {cat:"atracciones", ico:"🐙", name:"Saltamontes", price:1200, w:2,h:2, income:14, pop:16, lvl:3, desc:"Gira y salta como una rana contenta.", sw:"#dcfce7"},
+  torre:   {cat:"atracciones", ico:"🗼", name:"Torre caída libre", price:3400, w:2,h:2, income:38, pop:27, lvl:5, desc:"Sube despacio… y baja de golpe.", sw:"#e0e7ff"},
+  noria:   {cat:"atracciones", ico:"🎡", name:"La Noria", price:2600, w:3,h:3, income:30, pop:31, lvl:4, desc:"La reina de la calle del Infierno.", sw:"#fef3c7"},
+  montana: {cat:"atracciones", ico:"🎢", name:"Montaña rusa", price:4300, w:4,h:3, income:50, pop:38, lvl:6, desc:"Un vagón que no para de dar vueltas.", sw:"#fee2e2"},
+  bunuelos:{cat:"puestos", ico:"🍩", name:"Puesto de buñuelos", price:250, w:1,h:1, income:2, pop:4, lvl:1, desc:"Buñuelos y churros recién hechos.", sw:"#fde68a"},
+  tombola: {cat:"puestos", ico:"🎁", name:"Tómbola", price:380, w:2,h:1, income:4, pop:6, lvl:2, desc:"¡Siempre toca! O casi siempre.", sw:"#fbcfe8"},
+  farolillo:{cat:"puestos", ico:"🏮", name:"Farolillos", price:120, w:1,h:1, income:0, pop:3, lvl:1, desc:"Poste con farolillos de colores.", sw:"#ffedd5"},
+  banco:   {cat:"puestos", ico:"🪑", name:"Banco", price:80,  w:1,h:1, income:0, pop:2, lvl:1, desc:"Para descansar los pies.", sw:"#e7e5e4"},
+  naranjo: {cat:"puestos", ico:"🍊", name:"Naranjo", price:110, w:1,h:1, income:0, pop:3, lvl:1, desc:"Un naranjo sevillano con su azahar.", sw:"#bbf7d0"},
+  camino:  {cat:"puestos", ico:"🟨", name:"Camino de albero", price:30, w:1,h:1, income:0, pop:1, lvl:1, desc:"Albero pisado y cuidado.", sw:"#fde68a"},
+  fuente:  {cat:"puestos", ico:"⛲", name:"Fuente", price:550, w:2,h:2, income:1, pop:10, lvl:3, desc:"Agua fresquita en mitad de la feria.", sw:"#bae6fd"},
+  portada: {cat:"puestos", ico:"🌟", name:"Portada de la Feria", price:5200, w:4,h:1, income:10, pop:32, lvl:7, desc:"La portada iluminada, como la de verdad.", sw:"#fef9c3"}
+};
+const CASETA_NAMES = ["La Alegría","Los Farolillos","El Rebujito","La Giralda","Los Naranjos","La Maestranza","El Albero","La Sevillana","Los Lunares","El Compás","La Trianera","El Guadalquivir","La Macarena","Los Claveles"];
+const LEVEL_POP = [0,12,30,55,90,135,190,260]; // popularidad para niveles 1..8
+const EXPANSIONS = [ {w:17,h:13,price:1600}, {w:21,h:15,price:3800} ];
+const MISSIONS = [
+  {id:"m1", ico:"🎪", name:"Tu primera caseta", desc:"Coloca una caseta en el recinto.", reward:200, test:s=>countCat(s,"casetas")>=1},
+  {id:"m2", ico:"🎠", name:"¡A divertirse!", desc:"Coloca tu primera atracción.", reward:250, test:s=>countCat(s,"atracciones")>=1},
+  {id:"m3", ico:"👥", name:"Esto se anima", desc:"Llega a 25 visitantes.", reward:300, test:()=>derived.visitors>=25},
+  {id:"m4", ico:"✨", name:"¡El alumbrao!", desc:"Pulsa el botón ✨ y enciende todas las luces.", reward:400, test:s=>!!s.alumbraoDone},
+  {id:"m5", ico:"🏘️", name:"Una calle de casetas", desc:"Ten 5 casetas a la vez.", reward:800, test:s=>countCat(s,"casetas")>=5},
+  {id:"m6", ico:"🎡", name:"La reina de la feria", desc:"Coloca la Noria.", reward:1500, test:s=>s.buildings.some(b=>b.type==="noria")},
+  {id:"m7", ico:"⭐", name:"Feria famosa", desc:"Alcanza el nivel 5.", reward:2000, test:()=>derived.level>=5},
+  {id:"m8", ico:"🌟", name:"La gran portada", desc:"Coloca la Portada de la Feria.", reward:3000, test:s=>s.buildings.some(b=>b.type==="portada")}
+];
+function countCat(s,cat){ return s.buildings.filter(b=>CAT[b.type] && CAT[b.type].cat===cat).length; }
+
+/* ================= Estado ================= */
+const SAVE_KEY = "miFeriaDeSevillaV1";
+function freshState(){
+  return { money:1300, buildings:[], gridW:13, gridH:11, expansion:0, day:1, dayTime:0.30,
+    missionsDone:[], tutorialSeen:false, quality:"alta", sound:false, alumbraoDone:false,
+    nextId:1, totalEarned:0, casetaCount:0 };
+}
+let S = freshState();
+let derived = { pop:0, level:1, visitors:0, income:0 };
+let started = false;
+
+function save(){
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e){}
+}
+function load(){
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if(!raw) return false;
+    const data = JSON.parse(raw);
+    if(!data || !Array.isArray(data.buildings)) return false;
+    S = Object.assign(freshState(), data);
+    S.buildings = S.buildings.filter(b=>CAT[b.type]);
+    return true;
+  } catch(e){ return false; }
+}
+function hasSave(){ try { return !!localStorage.getItem(SAVE_KEY); } catch(e){ return false; } }
+
+function recompute(){
+  let pop=0, inc=0;
+  for(const b of S.buildings){ const c=CAT[b.type]; pop+=c.pop; inc+=c.income; }
+  let level=1;
+  for(let i=0;i<LEVEL_POP.length;i++) if(pop>=LEVEL_POP[i]) level=i+1;
+  const visitors = S.buildings.length===0 ? 4 : Math.round(6 + pop*0.85);
+  const mult = 0.5 + Math.min(visitors,130)/60;
+  derived = { pop, level, visitors, income: inc*mult };
+  return derived;
+}
+function fmt(n){ return Math.floor(n).toLocaleString("es-ES"); }
+
+/* ================= Cámara y rejilla ================= */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+let VW=0, VH=0, DPR=1;
+const cam = { x:0, y:0, scale:1 };
+const TILE_W=64, TILE_H=32;
+function P(gx,gy,z){ return [ (gx-gy)*(TILE_W/2), (gx+gy)*(TILE_H/2) - (z||0) ]; }
+function streetX(){ return Math.floor(S.gridW/2); }
+function streetY(){ return Math.floor(S.gridH/2); }
+function isStreet(x,y){ return x===streetX() || y===streetY(); }
+function dims(type,rot){ const c=CAT[type]; return (rot%2===1) ? {w:c.h,h:c.w} : {w:c.w,h:c.h}; }
+function canPlace(type,x,y,rot,ignoreId){
+  const d=dims(type,rot);
+  if(x<0||y<0||x+d.w>S.gridW||y+d.h>S.gridH) return false;
+  for(let i=x;i<x+d.w;i++) for(let j=y;j<y+d.h;j++) if(isStreet(i,j)) return false;
+  for(const b of S.buildings){
+    if(b.id===ignoreId) continue;
+    const bd=dims(b.type,b.rot);
+    if(x < b.x+bd.w && x+d.w > b.x && y < b.y+bd.h && y+d.h > b.y) return false;
+  }
+  return true;
+}
+function buildingAt(gx,gy){
+  let best=null;
+  for(const b of S.buildings){
+    const d=dims(b.type,b.rot);
+    if(gx>=b.x && gx<b.x+d.w && gy>=b.y && gy<b.y+d.h){
+      if(!best || (b.x+b.y)>(best.x+best.y)) best=b;
+    }
+  }
+  return best;
+}
+function fitCamera(){
+  const gw=(S.gridW+S.gridH)*(TILE_W/2), gh=(S.gridW+S.gridH)*(TILE_H/2);
+  const topPad = VH>500? 122:70, botPad = 92;
+  const availW=VW*0.98, availH=Math.max(200,VH-topPad-botPad);
+  // En vertical acercamos más: los lados se recorren arrastrando.
+  cam.scale = Math.min(availW/gw*1.45, availH/(gh+150));
+  cam.scale = Math.max(0.32, Math.min(cam.scale, 1.6));
+  const c=P(S.gridW/2, S.gridH/2, 0);
+  cam.x = VW/2 - c[0]*cam.scale;
+  cam.y = topPad + availH/2 - (c[1]-40)*cam.scale;
+}
+function resize(){
+  VW=window.innerWidth; VH=window.innerHeight;
+  DPR=Math.min(window.devicePixelRatio||1, S.quality==="alta"?2:1.4);
+  canvas.width=Math.round(VW*DPR); canvas.height=Math.round(VH*DPR);
+}
+window.addEventListener("resize", ()=>{ resize(); });
+
+/* ================= Día / noche ================= */
+let dayMode = "auto"; // auto | dia | noche
+let darkness = 0;     // 0 día, 1 noche
+let alumbraoUntil = 0;
+function targetDarkness(now){
+  if(now < alumbraoUntil) return 1;
+  if(dayMode==="dia") return 0;
+  if(dayMode==="noche") return 1;
+  const t=S.dayTime; // 0..1, día entre .22 y .72
+  if(t<0.16||t>0.82) return 1;
+  if(t<0.28) return 1-(t-0.16)/0.12;
+  if(t>0.70) return (t-0.70)/0.12;
+  return 0;
+}
+
+/* ================= Visitantes y partículas ================= */
+const DRESS=["#d64541","#2874a6","#1e8449","#b03a8c","#e67e22","#6c3483","#148f77","#c9a227"];
+const SKIN=["#f2c79b","#e0a878","#c68642","#8d5524","#ffdbac"];
+let agents=[];
+function streetPoint(){
+  if(Math.random()<0.5) return {x:streetX()+0.2+Math.random()*0.6, y:0.4+Math.random()*(S.gridH-0.8)};
+  return {x:0.4+Math.random()*(S.gridW-0.8), y:streetY()+0.2+Math.random()*0.6};
+}
+function newAgent(){
+  const p=streetPoint();
+  return { x:p.x, y:p.y, tx:p.x, ty:p.y, via:null, speed:0.55+Math.random()*0.5,
+    dress:DRESS[(Math.random()*DRESS.length)|0], skin:SKIN[(Math.random()*SKIN.length)|0],
+    flamenca:Math.random()<0.45, phase:Math.random()*6.28, moving:false };
+}
+function pickTarget(a){
+  const t=streetPoint();
+  const onVert = Math.abs(a.x-streetX()-0.5)<0.6, targetVert = Math.abs(t.x-streetX()-0.5)<0.6;
+  if(onVert!==targetVert) a.via={x:streetX()+0.5, y:streetY()+0.5};
+  a.tx=t.x; a.ty=t.y;
+}
+function updateAgents(dt){
+  const cap = S.quality==="alta"?42:18;
+  const want = Math.min(cap, Math.max(4, Math.round(derived.visitors*0.55)));
+  while(agents.length<want) agents.push(newAgent());
+  if(agents.length>want) agents.length=want;
+  for(const a of agents){
+    const gx = a.via? a.via.x : a.tx, gy = a.via? a.via.y : a.ty;
+    const dx=gx-a.x, dy=gy-a.y, dist=Math.hypot(dx,dy);
+    if(dist<0.08){ if(a.via) a.via=null; else pickTarget(a); a.moving=false; }
+    else { a.x+=dx/dist*a.speed*dt; a.y+=dy/dist*a.speed*dt; a.moving=true; a.phase+=dt*9; }
+  }
+}
+let particles=[]; // fuegos artificiales / confeti / +€
+function burst(x,y,colors,n,speed,life,grav){
+  const max = S.quality==="alta"?260:110;
+  for(let i=0;i<n && particles.length<max;i++){
+    const ang=Math.random()*6.283, sp=speed*(0.3+Math.random()*0.7);
+    particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp-speed*0.35,
+      life:life*(0.6+Math.random()*0.7), age:0, color:colors[(Math.random()*colors.length)|0],
+      size:2+Math.random()*2.5, grav:grav});
+  }
+}
+let floaters=[];
+function addFloater(gx,gy,text,color){
+  if(floaters.length>14) return;
+  const p=P(gx,gy,54);
+  floaters.push({x:p[0],y:p[1],text,color:color||"#1e7a34",age:0});
+}
+
+/* ================= Dibujo ================= */
+function poly(pts, fill){
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0],pts[i][1]);
+  ctx.closePath();
+  if(fill){ ctx.fillStyle=fill; ctx.fill(); }
+}
+function shade(hex, f){
+  const n=parseInt(hex.slice(1),16);
+  let r=(n>>16)&255, g=(n>>8)&255, b=n&255;
+  r=Math.max(0,Math.min(255,Math.round(r*f))); g=Math.max(0,Math.min(255,Math.round(g*f))); b=Math.max(0,Math.min(255,Math.round(b*f)));
+  return "rgb("+r+","+g+","+b+")";
+}
+function box(x,y,w,h,z0,z1,colTop,colLeft,colRight){
+  const A=P(x,y,z1),B=P(x+w,y,z1),C=P(x+w,y+h,z1),D=P(x,y+h,z1);
+  const C0=P(x+w,y+h,z0),D0=P(x,y+h,z0),B0=P(x+w,y,z0);
+  poly([D,C,C0,D0],colLeft);
+  poly([C,B,B0,C0],colRight);
+  poly([A,B,C,D],colTop);
+  return {A,B,C,D};
+}
+function diamond(x,y,w,h,z,fill){
+  poly([P(x,y,z),P(x+w,y,z),P(x+w,y+h,z),P(x,y+h,z)],fill);
+}
+function ellipseAt(cx,cy,rx,ry,fill){
+  ctx.beginPath(); ctx.ellipse(cx,cy,rx,ry,0,0,6.283);
+  if(fill){ ctx.fillStyle=fill; ctx.fill(); }
+}
+function circleAt(cx,cy,r,fill){
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,6.283);
+  if(fill){ ctx.fillStyle=fill; ctx.fill(); }
+}
+function line(x1,y1,x2,y2,color,width){
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
+  ctx.strokeStyle=color; ctx.lineWidth=width||1.5; ctx.stroke();
+}
+const BULB_COLORS=["#ff5964","#ffe74c","#6bf178","#35a7ff","#ff9f1c","#e56399"];
+function bulb(x,y,r,i,night){
+  const col=BULB_COLORS[i%BULB_COLORS.length];
+  if(night>0.35){
+    const g=ctx.createRadialGradient(x,y,0,x,y,r*4.2);
+    g.addColorStop(0,col); g.addColorStop(1,"rgba(255,220,120,0)");
+    ctx.globalAlpha=0.55*night; circleAt(x,y,r*4.2,g); ctx.globalAlpha=1;
+  }
+  circleAt(x,y,r, night>0.35? "#fff6c9" : col);
+  if(night>0.35){ ctx.strokeStyle=col; ctx.lineWidth=1.2; ctx.beginPath(); ctx.arc(x,y,r,0,6.283); ctx.stroke(); }
+}
+function stripesClip(pts, colA, colB, stripeW){
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0],pts[i][1]);
+  ctx.closePath(); ctx.clip();
+  let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  for(const p of pts){ minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]); }
+  let k=0;
+  for(let x=minX-stripeW;x<maxX+stripeW;x+=stripeW,k++){
+    ctx.fillStyle = k%2? colA:colB;
+    ctx.fillRect(x,minY-2,stripeW,maxY-minY+4);
+  }
+  ctx.restore();
+}
+
+function drawSky(now){
+  const d=darkness;
+  const top = mixColor([94,172,232],[16,24,58],d);
+  const mid = mixColor([168,216,245],[44,52,104],d);
+  const bot = mixColor([253,238,200],[96,64,104],d);
+  const g=ctx.createLinearGradient(0,0,0,VH);
+  g.addColorStop(0,top); g.addColorStop(0.55,mid); g.addColorStop(1,bot);
+  ctx.fillStyle=g; ctx.fillRect(0,0,VW,VH);
+  // estrellas
+  if(d>0.25){
+    ctx.globalAlpha=(d-0.25)*1.1;
+    for(let i=0;i<70;i++){
+      const sx=(i*137.5)%VW, sy=(i*89.3)%(VH*0.45);
+      circleAt(sx,sy, i%5===0?1.8:1.1, "#fffbe8");
+    }
+    ctx.globalAlpha=1;
+  }
+  // sol / luna
+  const sunX=VW*0.84, sunY=VH*0.14;
+  if(d<0.75){
+    ctx.globalAlpha=1-d;
+    const sg=ctx.createRadialGradient(sunX,sunY,4,sunX,sunY,64);
+    sg.addColorStop(0,"rgba(255,236,160,.95)"); sg.addColorStop(1,"rgba(255,236,160,0)");
+    circleAt(sunX,sunY,64,sg); circleAt(sunX,sunY,24,"#ffd93b");
+    ctx.globalAlpha=1;
+  }
+  if(d>0.25){
+    ctx.globalAlpha=Math.min(1,d);
+    circleAt(VW*0.13,VH*0.13,19,"#f4f1de");
+    circleAt(VW*0.13+9,VH*0.13-5,16,mixColor([168,216,245],[44,52,104],d));
+    ctx.globalAlpha=1;
+  }
+  // silueta lejana: Giralda y tejados
+  const horizonY = cam.y + P(0,0,0)[1]*cam.scale + 6;
+  const baseY=Math.min(VH*0.62, Math.max(90,horizonY));
+  // plaza de albero que se pierde a lo lejos
+  const pg=ctx.createLinearGradient(0,baseY,0,VH);
+  pg.addColorStop(0,mixColor([222,188,138],[40,42,78],d));
+  pg.addColorStop(1,mixColor([198,152,96],[30,32,62],d));
+  ctx.fillStyle=pg;
+  ctx.fillRect(0,baseY,VW,VH-baseY);
+  ctx.globalAlpha=0.16;
+  for(let i=0;i<130;i++){
+    const sx=(i*173.3)%VW, sy=baseY+((i*97.7)%Math.max(40,VH-baseY));
+    ellipseAt(sx,sy,5+(i%4)*2,2,"#8a5a2b");
+  }
+  ctx.globalAlpha=0.9;
+  ctx.fillStyle = mixColor([206,170,132],[30,34,66],d);
+  // Giralda
+  const gx=VW*0.08, gw=Math.max(14,VW*0.024), gh=VH*0.17;
+  ctx.fillRect(gx,baseY-gh,gw,gh);
+  ctx.beginPath(); ctx.moveTo(gx-3,baseY-gh); ctx.lineTo(gx+gw/2,baseY-gh-26); ctx.lineTo(gx+gw+3,baseY-gh); ctx.closePath(); ctx.fill();
+  circleAt(gx+gw/2,baseY-gh-30,3.5,ctx.fillStyle);
+  for(let i=0;i<9;i++){
+    const bx=VW*(0.16+i*0.095), bw=VW*0.07, bh=VH*(0.022+((i*37)%10)/420);
+    ctx.fillRect(bx,baseY-bh,bw,bh);
+    ctx.beginPath(); ctx.moveTo(bx-2,baseY-bh); ctx.lineTo(bx+bw/2,baseY-bh-VH*0.016); ctx.lineTo(bx+bw+2,baseY-bh); ctx.closePath(); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+function mixColor(a,b,t){
+  const r=Math.round(a[0]+(b[0]-a[0])*t), g=Math.round(a[1]+(b[1]-a[1])*t), bl=Math.round(a[2]+(b[2]-a[2])*t);
+  return "rgb("+r+","+g+","+bl+")";
+}
+
+function drawGround(){
+  // sombra del recinto
+  const sh=[P(-0.7,-0.7,0),P(S.gridW+0.7,-0.7,0),P(S.gridW+0.7,S.gridH+0.7,0),P(-0.7,S.gridH+0.7,0)];
+  ctx.save(); ctx.translate(0,10); poly(sh,"rgba(60,35,10,.35)"); ctx.restore();
+  diamond(-0.7,-0.7,S.gridW+1.4,S.gridH+1.4,0,"#c98f4e");
+  for(let y=0;y<S.gridH;y++) for(let x=0;x<S.gridW;x++){
+    const street=isStreet(x,y);
+    const base = street? "#e8c88f" : (((x+y)%2===0)? "#eecf9b":"#e6c184");
+    diamond(x,y,1,1,0,base);
+    ctx.strokeStyle="rgba(160,110,55,.35)"; ctx.lineWidth=1;
+    ctx.beginPath();
+    const a=P(x,y,0),b=P(x+1,y,0),c=P(x+1,y+1,0),dd=P(x,y+1,0);
+    ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.lineTo(dd[0],dd[1]);ctx.closePath();ctx.stroke();
+    if(street && (x+y)%2===0){
+      const p=P(x+0.5,y+0.5,0);
+      ellipseAt(p[0],p[1],7,3.5,"rgba(190,140,80,.5)");
+    }
+  }
+  // bordes de la calle en cruz
+  ctx.strokeStyle="rgba(176,58,46,.55)"; ctx.lineWidth=2.5;
+  const sx=streetX(), sy=streetY();
+  let a=P(sx,0,0),b=P(sx,S.gridH,0); line(a[0],a[1],b[0],b[1],ctx.strokeStyle,2.5);
+  a=P(sx+1,0,0);b=P(sx+1,S.gridH,0); line(a[0],a[1],b[0],b[1],ctx.strokeStyle,2.5);
+  a=P(0,sy,0);b=P(S.gridW,sy,0); line(a[0],a[1],b[0],b[1],ctx.strokeStyle,2.5);
+  a=P(0,sy+1,0);b=P(S.gridW,sy+1,0); line(a[0],a[1],b[0],b[1],ctx.strokeStyle,2.5);
+}
+function drawStreetLights(t){
+  // guirnaldas cruzando las calles
+  const sx=streetX(), sy=streetY();
+  for(let y=0;y<S.gridH;y++){
+    if(y===sy) continue;
+    const a=P(sx-0.05,y+0.5,34), b=P(sx+1.05,y+0.5,34);
+    garland(a,b,y*3);
+  }
+  for(let x=0;x<S.gridW;x++){
+    if(x===sx) continue;
+    const a=P(x+0.5,sy-0.05,34), b=P(x+0.5,sy+1.05,34);
+    garland(a,b,x*5+2);
+  }
+}
+function garland(a,b,seed){
+  ctx.beginPath(); ctx.moveTo(a[0],a[1]);
+  ctx.quadraticCurveTo((a[0]+b[0])/2,(a[1]+b[1])/2+9,b[0],b[1]);
+  ctx.strokeStyle="rgba(70,45,25,.7)"; ctx.lineWidth=1.2; ctx.stroke();
+  for(let i=1;i<=4;i++){
+    const u=i/5;
+    const x=(1-u)*(1-u)*a[0]+2*(1-u)*u*(a[0]+b[0])/2+u*u*b[0];
+    const y=(1-u)*(1-u)*a[1]+2*(1-u)*u*((a[1]+b[1])/2+9)+u*u*b[1];
+    bulb(x,y+3.5,3,seed+i,darkness);
+  }
+}
+
+function centerOf(b){ const d=dims(b.type,b.rot); return {cx:b.x+d.w/2, cy:b.y+d.h/2, w:d.w, h:d.h}; }
+function drawCaseta(b,t,stripe,accent){
+  const {w,h}=centerOf(b);
+  const x=b.x,y=b.y;
+  diamond(x-0.06,y-0.06,w+0.12,h+0.12,0,"rgba(120,75,35,.25)");
+  // paredes
+  box(x+0.12,y+0.12,w-0.24,h-0.24,0,30,"#fff6e3","#fdf0d5","#f3e2bd");
+  // franja de color en la base
+  const D=P(x+0.12,y+h-0.12,9),C=P(x+w-0.12,y+h-0.12,9),C0=P(x+w-0.12,y+h-0.12,0),D0=P(x+0.12,y+h-0.12,0);
+  poly([D,C,C0,D0],accent);
+  const B=P(x+w-0.12,y+0.12,9),B0=P(x+w-0.12,y+0.12,0);
+  poly([C,B,B0,C0],shade(accent,0.8));
+  // interior oscuro con mesas (frente)
+  const i1=P(x+0.34,y+h-0.11,25),i2=P(x+w-0.34,y+h-0.11,25),i3=P(x+w-0.34,y+h-0.11,9),i4=P(x+0.34,y+h-0.11,9);
+  poly([i1,i2,i3,i4], darkness>0.4? "#5a3418":"#7a4a26");
+  if(darkness>0.3){
+    ctx.globalAlpha=darkness*0.75;
+    poly([i1,i2,i3,i4],"#ffb84d"); ctx.globalAlpha=1;
+    for(let i=0;i<3;i++){ const p=P(x+0.55+i*(w-1.1)/2,y+h-0.1,20); bulb(p[0],p[1],2.6,i+((b.id*3)%5),darkness); }
+  }
+  // barandilla
+  for(let i=0;i<=6;i++){
+    const gx=x+0.18+i*(w-0.36)/6;
+    const p1=P(gx,y+h-0.05,0),p2=P(gx,y+h-0.05,8);
+    line(p1[0],p1[1],p2[0],p2[1],"#8a5a2b",1.6);
+  }
+  const r1=P(x+0.18,y+h-0.05,8),r2=P(x+w-0.18,y+h-0.05,8);
+  line(r1[0],r1[1],r2[0],r2[1],"#8a5a2b",2);
+  // toldo a rayas (techo)
+  const roof=[P(x-0.04,y-0.04,42),P(x+w+0.04,y-0.04,42),P(x+w+0.04,y+h+0.04,42),P(x-0.04,y+h+0.04,42)];
+  const eaveL=[P(x-0.04,y+h+0.04,42),P(x+w+0.04,y+h+0.04,42),P(x+w-0.1,y+h-0.1,30),P(x+0.1,y+h-0.1,30)];
+  const eaveR=[P(x+w+0.04,y+h+0.04,42),P(x+w+0.04,y-0.04,42),P(x+w-0.1,y+0.1,30),P(x+w-0.1,y+h-0.1,30)];
+  stripesClip(eaveL,stripe,"#fffaf0",9);
+  stripesClip(eaveR,shade(stripe,0.82),"#f3ead8",9);
+  stripesClip(roof,stripe,"#fffaf0",11);
+  ctx.strokeStyle="rgba(90,50,20,.45)"; ctx.lineWidth=1.4;
+  ctx.beginPath(); ctx.moveTo(roof[0][0],roof[0][1]);
+  for(let i=1;i<4;i++) ctx.lineTo(roof[i][0],roof[i][1]);
+  ctx.closePath(); ctx.stroke();
+  // banderines
+  for(let i=0;i<5;i++){
+    const u=i/4, gx=x+u*w;
+    const p=P(gx,y+h+0.06,41);
+    poly([[p[0]-4,p[1]],[p[0]+4,p[1]],[p[0],p[1]+7]], BULB_COLORS[(i+b.id)%6]);
+  }
+  // rótulo con nombre
+  if(b.name && cam.scale>0.42){
+    const p=P(x+w/2,y+h+0.02,36);
+    ctx.font="800 10px 'Trebuchet MS',sans-serif";
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    const tw=ctx.measureText(b.name).width+12;
+    ctx.fillStyle="#fff8ec";
+    ctx.beginPath(); ctx.roundRect(p[0]-tw/2,p[1]-8,tw,16,5); ctx.fill();
+    ctx.strokeStyle=accent; ctx.lineWidth=1.6; ctx.stroke();
+    ctx.fillStyle="#7c241a"; ctx.fillText(b.name,p[0],p[1]+0.5);
+  }
+  if(b.type==="caseta_grande"){
+    // mesas de terraza delante
+    for(let i=0;i<3;i++){
+      const gx=x+0.5+i*(w-1)/2, gy=y+h-0.28;
+      const p=P(gx,gy,0);
+      ellipseAt(p[0],p[1]-7,9,4,"#ffffff");
+      line(p[0],p[1]-7,p[0],p[1],"#8a5a2b",2);
+      const u=P(gx,gy,26);
+      poly([[u[0]-13,u[1]+4],[u[0]+13,u[1]+4],[u[0],u[1]-7]], i%2? "#1e8449":"#d64541");
+      line(u[0],u[1]+2,p[0],p[1]-6,"#6b4a26",1.6);
+    }
+  }
+}
+function drawTiovivo(b,t){
+  const {cx,cy}=centerOf(b);
+  const c=P(cx,cy,0);
+  ellipseAt(c[0],c[1],86,43,"#8e44ad");
+  ellipseAt(c[0],c[1]-4,82,40,"#a55eea");
+  const ang=t*0.9+b.id;
+  // caballos traseros y delanteros ordenados por profundidad
+  const horses=[];
+  for(let i=0;i<8;i++){
+    const a=ang+i*Math.PI/4;
+    horses.push({a, x:cx+Math.cos(a)*1.05, y:cy+Math.sin(a)*1.05, i});
+  }
+  horses.sort((p,q)=>(p.x+p.y)-(q.x+q.y));
+  const roofC=P(cx,cy,104);
+  for(const hs of horses){
+    if(hs.x+hs.y < cx+cy) drawHorse(hs,t);
+  }
+  // mástil central
+  const base=P(cx,cy,0);
+  line(base[0],base[1]-4,roofC[0],roofC[1],"#f9c74f",7);
+  for(let i=0;i<6;i++){ const p=P(cx,cy,16+i*15); bulb(p[0],p[1],3,i+b.id,darkness); }
+  for(const hs of horses){
+    if(hs.x+hs.y >= cx+cy) drawHorse(hs,t);
+  }
+  // techo cónico a rayas
+  const rim=[];
+  for(let i=0;i<=16;i++){
+    const a=i/16*6.283;
+    rim.push([roofC[0]+Math.cos(a)*92, roofC[1]+Math.sin(a)*44]);
+  }
+  for(let i=0;i<16;i++){
+    poly([[roofC[0],roofC[1]-34],rim[i],rim[i+1]], i%2? "#d64541":"#fff6e3");
+  }
+  for(let i=0;i<16;i+=1) bulb(rim[i][0],rim[i][1]+3,3.2,i,darkness);
+  circleAt(roofC[0],roofC[1]-38,6,"#f9c74f");
+  line(roofC[0],roofC[1]-38,roofC[0]+14,roofC[1]-44,"#b03a2e",2.5);
+  poly([[roofC[0],roofC[1]-50],[roofC[0]+15,roofC[1]-45],[roofC[0],roofC[1]-40]],"#1e8449");
+}
+function drawHorse(hs,t){
+  const bob=Math.sin(t*3.2+hs.i*1.7)*5;
+  const p=P(hs.x,hs.y,26+bob);
+  const col=["#ffffff","#f5cba7","#aed6f1","#f9e79f"][hs.i%4];
+  const saddle=BULB_COLORS[hs.i%6];
+  // barra
+  const top=P(hs.x,hs.y,86);
+  line(p[0],p[1]-8,top[0],top[1],"rgba(120,90,40,.8)",1.6);
+  // cuerpo
+  ellipseAt(p[0],p[1],13,7,col);
+  // cuello y cabeza
+  poly([[p[0]+8,p[1]-4],[p[0]+16,p[1]-13],[p[0]+20,p[1]-9],[p[0]+12,p[1]+1]],col);
+  circleAt(p[0]+17,p[1]-11,1.6,"#2b1c10");
+  // patas
+  const lp=Math.sin(t*3.2+hs.i*1.7)*4;
+  line(p[0]-8,p[1]+5,p[0]-11,p[1]+14+lp,shade(col==="#ffffff"?"#dddddd":col,0.85),3);
+  line(p[0]+8,p[1]+5,p[0]+12,p[1]+14-lp,shade(col==="#ffffff"?"#dddddd":col,0.85),3);
+  // cola y silla
+  line(p[0]-13,p[1]-3,p[0]-19,p[1]+7,saddle,3.5);
+  ctx.fillStyle=saddle; ctx.beginPath(); ctx.roundRect(p[0]-6,p[1]-9,12,7,3); ctx.fill();
+}
+function drawCoches(b,t){
+  const {w,h,cx,cy}=centerOf(b);
+  box(b.x+0.05,b.y+0.05,w-0.1,h-0.1,0,7,"#5d6d7e","#46525f","#39434e");
+  diamond(b.x+0.12,b.y+0.12,w-0.24,h-0.24,7,"#85929e");
+  // techo con rejilla
+  const roofZ=52;
+  for(let i=0;i<=4;i++){
+    const a=P(b.x+0.1+i*(w-0.2)/4,b.y+0.1,roofZ), c=P(b.x+0.1+i*(w-0.2)/4,b.y+h-0.1,roofZ);
+    line(a[0],a[1],c[0],c[1],"rgba(70,80,95,.75)",1.4);
+  }
+  for(let j=0;j<=3;j++){
+    const a=P(b.x+0.1,b.y+0.1+j*(h-0.2)/3,roofZ), c=P(b.x+w-0.1,b.y+0.1+j*(h-0.2)/3,roofZ);
+    line(a[0],a[1],c[0],c[1],"rgba(70,80,95,.75)",1.4);
+  }
+  const corners=[[b.x+0.12,b.y+0.12],[b.x+w-0.12,b.y+0.12],[b.x+w-0.12,b.y+h-0.12],[b.x+0.12,b.y+h-0.12]];
+  for(const cn of corners){ const p1=P(cn[0],cn[1],7),p2=P(cn[0],cn[1],roofZ); line(p1[0],p1[1],p2[0],p2[1],"#b03a2e",3.5); }
+  // letrero
+  const sign=P(cx,b.y+h,roofZ+4);
+  ctx.font="800 11px 'Trebuchet MS',sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  const tw=ctx.measureText("COCHES DE CHOQUE").width+14;
+  ctx.fillStyle="#1b2a4a"; ctx.beginPath(); ctx.roundRect(sign[0]-tw/2,sign[1]-9,tw,18,6); ctx.fill();
+  ctx.fillStyle= darkness>0.3? "#ffe74c":"#f9c74f"; ctx.fillText("COCHES DE CHOQUE",sign[0],sign[1]+0.5);
+  for(let i=0;i<7;i++) bulb(sign[0]-tw/2+8+i*(tw-16)/6, sign[1]-11, 2.6, i, darkness);
+  // coches moviéndose
+  const cars=[];
+  for(let i=0;i<6;i++){
+    const a=t*(0.55+ (i%3)*0.13)*(i%2?1:-1)+i*1.9+b.id;
+    const rx=(w/2-0.45)*(0.55+0.4*Math.sin(t*0.7+i*2.3));
+    const ry=(h/2-0.4)*(0.55+0.4*Math.cos(t*0.6+i*1.7));
+    cars.push({x:cx+Math.cos(a)*rx, y:cy+Math.sin(a)*ry, i, a});
+  }
+  cars.sort((p,q)=>(p.x+p.y)-(q.x+q.y));
+  for(const car of cars){
+    const p=P(car.x,car.y,7);
+    const col=BULB_COLORS[car.i%6];
+    ellipseAt(p[0],p[1]+3,15,6,"rgba(0,0,0,.3)");
+    ctx.fillStyle=col; ctx.beginPath(); ctx.roundRect(p[0]-14,p[1]-8,28,13,6); ctx.fill();
+    ctx.fillStyle=shade(col,0.75); ctx.beginPath(); ctx.roundRect(p[0]-14,p[1]+1,28,5,3); ctx.fill();
+    circleAt(p[0]-2,p[1]-11,4.5,SKIN[car.i%SKIN.length]); // conductor
+    line(p[0]+4,p[1]-6,p[0]+13,p[1]-30,"#39434e",1.6); // pértiga
+    if(darkness>0.3 && Math.random()<0.25) bulb(p[0]+13,p[1]-31,2,car.i,darkness);
+  }
+}
+function drawRana(b,t){
+  const {cx,cy}=centerOf(b);
+  const c=P(cx,cy,0);
+  ellipseAt(c[0],c[1],58,29,"#1e8449");
+  ellipseAt(c[0],c[1]-4,54,26,"#27ae60");
+  const top=P(cx,cy,58);
+  line(c[0],c[1]-4,top[0],top[1],"#14532a",9);
+  circleAt(top[0],top[1]-4,9,"#f9c74f");
+  const ang=t*1.5+b.id;
+  const seats=[];
+  for(let i=0;i<6;i++){
+    const a=ang+i*Math.PI/3;
+    const jump=Math.abs(Math.sin(t*2.4+i*1.05))*20;
+    seats.push({x:cx+Math.cos(a)*0.78, y:cy+Math.sin(a)*0.78, z:14+jump, i});
+  }
+  seats.sort((p,q)=>(p.x+p.y)-(q.x+q.y));
+  for(const s of seats){
+    const p=P(s.x,s.y,s.z);
+    line(top[0],top[1],p[0],p[1]-6,"#14532a",3);
+    ctx.fillStyle=BULB_COLORS[s.i%6];
+    ctx.beginPath(); ctx.roundRect(p[0]-11,p[1]-6,22,11,5); ctx.fill();
+    circleAt(p[0]-3,p[1]-10,4.2,SKIN[s.i%SKIN.length]);
+    circleAt(p[0]+5,p[1]-10,4.2,SKIN[(s.i+2)%SKIN.length]);
+  }
+  for(let i=0;i<8;i++){ const a=i/8*6.283; bulb(c[0]+Math.cos(a)*56,c[1]-3+Math.sin(a)*27,3,i,darkness); }
+}
+function drawNoria(b,t){
+  const {cx,cy}=centerOf(b);
+  const base=P(cx,cy+0.4,0);
+  const R=104, hubY=base[1]-R-16;
+  ellipseAt(base[0],base[1]+4,70,26,"rgba(120,75,35,.3)");
+  // soportes
+  line(base[0]-52,base[1],base[0],hubY,"#2874a6",6);
+  line(base[0]+52,base[1],base[0],hubY,"#2874a6",6);
+  line(base[0]-52,base[1],base[0]+52,base[1],"#1a5276",4);
+  const ang=t*0.22+b.id;
+  // radios
+  for(let i=0;i<8;i++){
+    const a=ang+i*Math.PI/4;
+    line(base[0],hubY,base[0]+Math.cos(a)*R,hubY+Math.sin(a)*R,"rgba(40,116,166,.85)",2.4);
+  }
+  ctx.beginPath(); ctx.arc(base[0],hubY,R,0,6.283);
+  ctx.strokeStyle="#2874a6"; ctx.lineWidth=5; ctx.stroke();
+  ctx.beginPath(); ctx.arc(base[0],hubY,R*0.62,0,6.283);
+  ctx.strokeStyle="rgba(40,116,166,.6)"; ctx.lineWidth=3; ctx.stroke();
+  // luces del aro
+  for(let i=0;i<24;i++){
+    const a=ang+i/24*6.283;
+    bulb(base[0]+Math.cos(a)*R,hubY+Math.sin(a)*R,3.4,i,darkness);
+  }
+  // cabinas (siempre derechas)
+  for(let i=0;i<8;i++){
+    const a=ang+i*Math.PI/4;
+    const x=base[0]+Math.cos(a)*R, y=hubY+Math.sin(a)*R;
+    line(x,y,x,y+9,"#1a5276",2.4);
+    ctx.fillStyle=BULB_COLORS[i%6];
+    ctx.beginPath(); ctx.roundRect(x-13,y+8,26,19,6); ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.85)";
+    ctx.beginPath(); ctx.roundRect(x-9,y+11,18,8,3); ctx.fill();
+    poly([[x-15,y+9],[x+15,y+9],[x,y-1]],shade(BULB_COLORS[i%6],0.75));
+  }
+  circleAt(base[0],hubY,11,"#f9c74f");
+  circleAt(base[0],hubY,5,"#b03a2e");
+  // taquilla
+  box(b.x+0.2,b.y+2.35,0.8,0.55,0,20,"#f9c74f","#f5b041","#e67e22");
+}
+function drawTorre(b,t){
+  const {cx,cy}=centerOf(b);
+  const c=P(cx,cy,0);
+  ellipseAt(c[0],c[1],52,26,"#5d6d7e");
+  ellipseAt(c[0],c[1]-4,48,23,"#85929e");
+  const topY=c[1]-196;
+  // mástil
+  ctx.fillStyle="#39434e"; ctx.fillRect(c[0]-7,topY,14,c[1]-topY);
+  ctx.fillStyle="#b03a2e"; ctx.fillRect(c[0]-16,topY-10,32,14);
+  for(let i=0;i<6;i++) bulb(c[0]-13+i*5.4,topY-12,2.6,i,darkness);
+  for(let i=0;i<9;i++) bulb(c[0],topY+18+i*20,2.8,i,darkness);
+  // ciclo: sube lento, pausa, cae
+  const cycle=((t*0.14+b.id*0.13)%1+1)%1;
+  let u;
+  if(cycle<0.62) u=cycle/0.62;                    // subiendo
+  else if(cycle<0.74) u=1;                        // pausa arriba
+  else if(cycle<0.82) u=1-(cycle-0.74)/0.08;      // ¡caída!
+  else u=0.04*Math.sin((cycle-0.82)/0.18*Math.PI); // rebote suave
+  const gy=c[1]-16-u*148;
+  // góndola
+  ctx.fillStyle="#e67e22"; ctx.beginPath(); ctx.roundRect(c[0]-30,gy-12,60,17,7); ctx.fill();
+  ctx.fillStyle="#ba4a00"; ctx.beginPath(); ctx.roundRect(c[0]-30,gy+1,60,6,3); ctx.fill();
+  for(let i=0;i<5;i++) circleAt(c[0]-20+i*10,gy-16,4.4,SKIN[i%SKIN.length]);
+  for(let i=0;i<6;i++) bulb(c[0]-25+i*10,gy+8,2.4,i+2,darkness);
+}
+function drawMontana(b,t){
+  const {cx,cy,w,h}=centerOf(b);
+  diamond(b.x+0.05,b.y+0.05,w-0.1,h-0.1,0,"rgba(120,75,35,.22)");
+  const pts=[];
+  const N=40;
+  for(let i=0;i<N;i++){
+    const a=i/N*6.283;
+    const gx=cx+Math.cos(a)*(w/2-0.35), gy=cy+Math.sin(a)*(h/2-0.35);
+    const z=30+26*Math.sin(a*2+0.8)+14*Math.sin(a*3);
+    pts.push({gx,gy,z,p:P(gx,gy,z)});
+  }
+  // soportes
+  for(let i=0;i<N;i+=4){
+    const g=P(pts[i].gx,pts[i].gy,0);
+    line(g[0],g[1],pts[i].p[0],pts[i].p[1],"rgba(90,70,50,.8)",2.4);
+  }
+  // vía
+  ctx.beginPath();
+  ctx.moveTo(pts[0].p[0],pts[0].p[1]);
+  for(let i=1;i<=N;i++) ctx.lineTo(pts[i%N].p[0],pts[i%N].p[1]);
+  ctx.strokeStyle="#b03a2e"; ctx.lineWidth=4.5; ctx.stroke();
+  ctx.strokeStyle="#f9c74f"; ctx.lineWidth=1.6; ctx.stroke();
+  for(let i=0;i<N;i+=3) bulb(pts[i].p[0],pts[i].p[1]+4,2.4,i,darkness);
+  // vagones recorriendo la vía
+  for(let car=0;car<3;car++){
+    const u=((t*0.085+car*0.045+b.id*0.01)%1+1)%1;
+    const idx=u*N, i0=Math.floor(idx)%N, i1=(i0+1)%N, f=idx-Math.floor(idx);
+    const x=pts[i0].p[0]+(pts[i1].p[0]-pts[i0].p[0])*f;
+    const y=pts[i0].p[1]+(pts[i1].p[1]-pts[i0].p[1])*f;
+    ctx.fillStyle=["#2874a6","#e67e22","#1e8449"][car];
+    ctx.beginPath(); ctx.roundRect(x-13,y-13,26,14,5); ctx.fill();
+    circleAt(x-5,y-16,4.2,SKIN[car%SKIN.length]);
+    circleAt(x+5,y-16,4.2,SKIN[(car+2)%SKIN.length]);
+  }
+  // estación
+  box(b.x+0.15,b.y+h-0.85,1.1,0.7,0,18,"#f9c74f","#f5b041","#e67e22");
+}
+
+function drawPuesto(b,t,label,stripe,goods){
+  const {w,h,cx}=centerOf(b);
+  box(b.x+0.08,b.y+0.1,w-0.16,h-0.2,0,20,"#fff6e3","#fdf0d5","#f3e2bd");
+  // mostrador con género
+  const m1=P(b.x+0.12,b.y+h-0.08,13),m2=P(b.x+w-0.12,b.y+h-0.08,13),m3=P(b.x+w-0.12,b.y+h-0.08,4),m4=P(b.x+0.12,b.y+h-0.08,4);
+  poly([m1,m2,m3,m4],"#a9713d");
+  for(let i=0;i<Math.max(3,w*4);i++){
+    const gx=b.x+0.25+i*(w-0.5)/Math.max(2,Math.max(3,w*4)-1);
+    const p=P(gx,b.y+h-0.14,15);
+    circleAt(p[0],p[1],3.4,goods[i%goods.length]);
+  }
+  // toldo
+  const roof=[P(b.x-0.02,b.y-0.02,36),P(b.x+w+0.02,b.y-0.02,36),P(b.x+w+0.02,b.y+h+0.1,36),P(b.x-0.02,b.y+h+0.1,36)];
+  const eave=[roof[3],roof[2],P(b.x+w-0.08,b.y+h-0.1,24),P(b.x+0.08,b.y+h-0.1,24)];
+  stripesClip(eave,stripe,"#fffaf0",8);
+  stripesClip(roof,stripe,"#fffaf0",9);
+  // rótulo
+  const p=P(cx,b.y+h+0.06,31);
+  ctx.font="800 9.5px 'Trebuchet MS',sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  const tw=ctx.measureText(label).width+10;
+  ctx.fillStyle="#fff8ec"; ctx.beginPath(); ctx.roundRect(p[0]-tw/2,p[1]-7,tw,14,4); ctx.fill();
+  ctx.strokeStyle=stripe; ctx.lineWidth=1.4; ctx.stroke();
+  ctx.fillStyle="#7c241a"; ctx.fillText(label,p[0],p[1]+0.5);
+  if(darkness>0.3) for(let i=0;i<4;i++) bulb(p[0]-tw/2+7+i*(tw-14)/3,p[1]+9,2.4,i+b.id,darkness);
+}
+function drawFarolillo(b,t){
+  const {cx,cy}=centerOf(b);
+  const p=P(cx,cy,0), top=P(cx,cy,46);
+  ellipseAt(p[0],p[1],16,8,"rgba(120,75,35,.3)");
+  line(p[0],p[1],top[0],top[1],"#5a3d20",3.5);
+  // brazos con farolillos
+  for(let i=-1;i<=1;i++){
+    const ex=top[0]+i*24, ey=top[1]+Math.abs(i)*7;
+    line(top[0],top[1],ex,ey,"#5a3d20",2);
+    line(ex,ey,ex,ey+6,"#5a3d20",1.4);
+    bulb(ex,ey+11,5.5,i+3+b.id,darkness);
+  }
+  bulb(top[0],top[1]-7,5,b.id,darkness);
+}
+function drawBanco(b){
+  const {cx,cy}=centerOf(b);
+  const p=P(cx,cy,0);
+  ctx.fillStyle="#8a5a2b"; ctx.beginPath(); ctx.roundRect(p[0]-19,p[1]-10,38,7,3); ctx.fill();
+  ctx.fillStyle="#a9713d"; ctx.beginPath(); ctx.roundRect(p[0]-19,p[1]-19,38,6,3); ctx.fill();
+  line(p[0]-15,p[1]-4,p[0]-15,p[1]+4,"#5a3d20",3.4);
+  line(p[0]+15,p[1]-4,p[0]+15,p[1]+4,"#5a3d20",3.4);
+  line(p[0]-16,p[1]-13,p[0]-16,p[1]-4,"#5a3d20",2.6);
+  line(p[0]+16,p[1]-13,p[0]+16,p[1]-4,"#5a3d20",2.6);
+}
+function drawNaranjo(b,t){
+  const {cx,cy}=centerOf(b);
+  const p=P(cx,cy,0);
+  ellipseAt(p[0],p[1],22,10,"rgba(90,120,50,.35)");
+  line(p[0],p[1],p[0],p[1]-24,"#6b4a26",5);
+  line(p[0],p[1]-18,p[0]-11,p[1]-30,"#6b4a26",3);
+  line(p[0],p[1]-20,p[0]+11,p[1]-32,"#6b4a26",3);
+  const sway=Math.sin(t*1.1+b.id)*1.6;
+  circleAt(p[0]+sway,p[1]-42,21,"#1e7a34");
+  circleAt(p[0]-15+sway,p[1]-33,14,"#27ae60");
+  circleAt(p[0]+15+sway,p[1]-34,14,"#229954");
+  circleAt(p[0]+sway,p[1]-52,13,"#2ecc71");
+  for(let i=0;i<9;i++){
+    const a=i*2.4+b.id;
+    circleAt(p[0]+sway+Math.cos(a)*16,p[1]-42+Math.sin(a)*12,3.1,"#f39c12");
+  }
+}
+function drawFuente(b,t){
+  const {cx,cy}=centerOf(b);
+  const c=P(cx,cy,0);
+  ellipseAt(c[0],c[1],62,31,"#aeb6bf");
+  ellipseAt(c[0],c[1]-5,58,28,"#d5d8dc");
+  ellipseAt(c[0],c[1]-6,50,23,"#5dade2");
+  ellipseAt(c[0],c[1]-6,38+Math.sin(t*2+b.id)*3,17,"rgba(174,214,241,.75)");
+  line(c[0],c[1]-6,c[0],c[1]-34,"#aeb6bf",7);
+  ellipseAt(c[0],c[1]-34,20,9,"#d5d8dc");
+  ellipseAt(c[0],c[1]-35,16,7,"#5dade2");
+  // chorros
+  ctx.strokeStyle="rgba(214,240,255,.9)"; ctx.lineWidth=2.2;
+  for(let i=0;i<6;i++){
+    const a=i/6*6.283+t*0.15;
+    const ex=c[0]+Math.cos(a)*44, ey=c[1]-8+Math.sin(a)*20;
+    ctx.beginPath(); ctx.moveTo(c[0],c[1]-46);
+    ctx.quadraticCurveTo(c[0]+Math.cos(a)*26,c[1]-58,ex,ey); ctx.stroke();
+    circleAt(ex,ey-2-Math.abs(Math.sin(t*4+i))*3,2,"#d6f0ff");
+  }
+  circleAt(c[0],c[1]-48,4.5,"#f9c74f");
+  if(darkness>0.3) for(let i=0;i<8;i++){ const a=i/8*6.283; bulb(c[0]+Math.cos(a)*58,c[1]-4+Math.sin(a)*27,2.8,i,darkness); }
+}
+function drawPortada(b,t){
+  const {w,cx}=centerOf(b);
+  const y=b.y+0.5;
+  const left=P(b.x+0.35,y,0), right=P(b.x+w-0.35,y,0);
+  // torres
+  for(const tp of [left,right]){
+    ctx.fillStyle="#f3e2bd"; ctx.fillRect(tp[0]-17,tp[1]-118,34,118);
+    ctx.fillStyle="#e8cf9f"; ctx.fillRect(tp[0]+4,tp[1]-118,13,118);
+    poly([[tp[0]-21,tp[1]-118],[tp[0]+21,tp[1]-118],[tp[0],tp[1]-142]],"#b03a2e");
+    circleAt(tp[0],tp[1]-146,4.5,"#f9c74f");
+    ctx.fillStyle= darkness>0.3? "#ffe9a8":"#7a4a26";
+    ctx.beginPath(); ctx.roundRect(tp[0]-7,tp[1]-104,14,24,7); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(tp[0]-7,tp[1]-62,14,24,7); ctx.fill();
+    for(let i=0;i<7;i++) bulb(tp[0]-17,tp[1]-112+i*16,2.8,i,darkness);
+    for(let i=0;i<7;i++) bulb(tp[0]+17,tp[1]-112+i*16,2.8,i+3,darkness);
+  }
+  // arco central
+  const midX=(left[0]+right[0])/2, midY=(left[1]+right[1])/2;
+  ctx.beginPath();
+  ctx.moveTo(left[0]+14,left[1]-118);
+  ctx.quadraticCurveTo(midX,midY-176,right[0]-14,right[1]-118);
+  ctx.lineTo(right[0]-14,right[1]-92);
+  ctx.quadraticCurveTo(midX,midY-140,left[0]+14,left[1]-92);
+  ctx.closePath();
+  ctx.fillStyle="#b03a2e"; ctx.fill();
+  ctx.strokeStyle="#f9c74f"; ctx.lineWidth=2.5; ctx.stroke();
+  for(let i=0;i<=14;i++){
+    const u=i/14;
+    const x=(1-u)*(1-u)*(left[0]+14)+2*(1-u)*u*midX+u*u*(right[0]-14);
+    const yy=(1-u)*(1-u)*(left[1]-118)+2*(1-u)*u*(midY-176)+u*u*(right[1]-118);
+    bulb(x,yy,3.4,i,darkness);
+    bulb(x,yy+24,2.8,i+4,darkness);
+  }
+  const signY=midY-128;
+  ctx.font="800 17px 'Trebuchet MS',sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  const tw=ctx.measureText("FERIA DE ABRIL").width+22;
+  ctx.fillStyle="#7c241a"; ctx.beginPath(); ctx.roundRect(midX-tw/2,signY-13,tw,26,8); ctx.fill();
+  ctx.strokeStyle="#f9c74f"; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle= darkness>0.3? "#ffe74c":"#fff3d6";
+  ctx.fillText("FERIA DE ABRIL",midX,signY+1);
+  // escudo
+  circleAt(midX,signY-34,11,"#f9c74f");
+  ctx.font="800 12px 'Trebuchet MS',sans-serif"; ctx.fillStyle="#7c241a";
+  ctx.fillText("S",midX,signY-33);
+}
+function drawCamino(b){
+  diamond(b.x+0.03,b.y+0.03,0.94,0.94,0,"#f7e3ae");
+  const p=P(b.x+0.5,b.y+0.5,0);
+  ellipseAt(p[0],p[1],9,4.5,"rgba(190,140,80,.45)");
+  ctx.strokeStyle="rgba(176,58,46,.5)"; ctx.lineWidth=1.6;
+  const a=P(b.x+0.03,b.y+0.03,0),bb=P(b.x+0.97,b.y+0.03,0),c=P(b.x+0.97,b.y+0.97,0),d=P(b.x+0.03,b.y+0.97,0);
+  ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(bb[0],bb[1]);ctx.lineTo(c[0],c[1]);ctx.lineTo(d[0],d[1]);ctx.closePath();ctx.stroke();
+}
+function drawBuilding(b,t){
+  switch(b.type){
+    case "caseta_roja": drawCaseta(b,t,"#d64541","#b03a2e"); break;
+    case "caseta_verde": drawCaseta(b,t,"#1e8449","#14532a"); break;
+    case "caseta_grande": drawCaseta(b,t,"#7d3c98","#5b2c6f"); break;
+    case "tiovivo": drawTiovivo(b,t); break;
+    case "coches": drawCoches(b,t); break;
+    case "rana": drawRana(b,t); break;
+    case "noria": drawNoria(b,t); break;
+    case "torre": drawTorre(b,t); break;
+    case "montana": drawMontana(b,t); break;
+    case "bunuelos": drawPuesto(b,t,"BUÑUELOS","#e67e22",["#f5cba7","#e5989b","#ffffff"]); break;
+    case "tombola": drawPuesto(b,t,"TÓMBOLA","#b03a8c",["#ff5964","#ffe74c","#6bf178","#35a7ff"]); break;
+    case "farolillo": drawFarolillo(b,t); break;
+    case "banco": drawBanco(b); break;
+    case "naranjo": drawNaranjo(b,t); break;
+    case "fuente": drawFuente(b,t); break;
+    case "portada": drawPortada(b,t); break;
+    case "camino": drawCamino(b); break;
+  }
+}
+function drawAgent(a){
+  const p=P(a.x,a.y,0);
+  const bob=a.moving? Math.abs(Math.sin(a.phase))*2.2 : 0;
+  ellipseAt(p[0],p[1]+1,7,3,"rgba(90,55,20,.3)");
+  if(a.flamenca){
+    // vestido de flamenca con volantes y lunares
+    poly([[p[0]-3,p[1]-16-bob],[p[0]+3,p[1]-16-bob],[p[0]+8,p[1]-bob],[p[0]-8,p[1]-bob]],a.dress);
+    ellipseAt(p[0],p[1]-3-bob,8.5,3.4,shade(a.dress,0.8));
+    for(let i=0;i<5;i++) circleAt(p[0]-5+(i*2.6),p[1]-6-bob-((i%2)*4),1.3,"#ffffff");
+    ctx.fillStyle=a.dress; ctx.beginPath(); ctx.roundRect(p[0]-4,p[1]-23-bob,8,8,3); ctx.fill();
+  } else {
+    // traje corto con sombrero
+    const lp=a.moving? Math.sin(a.phase)*4:0;
+    line(p[0]-2,p[1]-9-bob,p[0]-3+lp,p[1]-bob,"#4a3b2a",3.2);
+    line(p[0]+2,p[1]-9-bob,p[0]+3-lp,p[1]-bob,"#4a3b2a",3.2);
+    ctx.fillStyle=a.dress; ctx.beginPath(); ctx.roundRect(p[0]-4.5,p[1]-21-bob,9,13,3.5); ctx.fill();
+  }
+  circleAt(p[0],p[1]-26-bob,4.6,a.skin);
+  ctx.fillStyle="#2b1c10";
+  ctx.beginPath(); ctx.arc(p[0],p[1]-27.5-bob,4.6,Math.PI,6.283); ctx.fill();
+  if(a.flamenca){ circleAt(p[0]+4,p[1]-30-bob,2.6,"#d64541"); }
+  else { ellipseAt(p[0],p[1]-29.5-bob,7.5,2.2,"#8a7a5a"); }
+}
+
+/* ================= Render principal ================= */
+let placing=null;   // {type, rot, movingId, orig}
+let ghost=null;     // {x,y,valid}
+let selectedId=null;
+function render(now){
+  const t=now/1000;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  drawSky(now);
+  ctx.save();
+  ctx.translate(cam.x,cam.y);
+  ctx.scale(cam.scale,cam.scale);
+  drawGround();
+  // fantasma de colocación (bajo los edificios)
+  if(placing && ghost){
+    const d=dims(placing.type,placing.rot);
+    diamond(ghost.x,ghost.y,d.w,d.h,1, ghost.valid? "rgba(46,204,113,.55)":"rgba(231,76,60,.55)");
+    ctx.strokeStyle=ghost.valid? "#1e7a34":"#c0392b"; ctx.lineWidth=2.5;
+    const a=P(ghost.x,ghost.y,1),b=P(ghost.x+d.w,ghost.y,1),c=P(ghost.x+d.w,ghost.y+d.h,1),dd=P(ghost.x,ghost.y+d.h,1);
+    ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.lineTo(dd[0],dd[1]);ctx.closePath();ctx.stroke();
+  }
+  if(selectedId!=null){
+    const b=S.buildings.find(x=>x.id===selectedId);
+    if(b){
+      const d=dims(b.type,b.rot);
+      const pulse=0.35+0.2*Math.sin(t*5);
+      diamond(b.x-0.05,b.y-0.05,d.w+0.1,d.h+0.1,1,"rgba(249,199,79,"+pulse+")");
+    }
+  }
+  // orden por profundidad: edificios y visitantes mezclados
+  const drawables=[];
+  for(const b of S.buildings){
+    if(placing && placing.movingId===b.id) continue;
+    const d=dims(b.type,b.rot);
+    drawables.push({depth:b.x+b.y+d.w+d.h, kind:"b", ref:b});
+  }
+  for(const a of agents) drawables.push({depth:a.x+a.y+0.6, kind:"a", ref:a});
+  drawables.sort((p,q)=>p.depth-q.depth);
+  for(const dr of drawables){
+    if(dr.kind==="b") drawBuilding(dr.ref,t);
+    else drawAgent(dr.ref);
+  }
+  // fantasma del edificio en modo colocar/mover
+  if(placing && ghost && ghost.valid){
+    ctx.globalAlpha=0.75;
+    const fake={id:9999,type:placing.type,x:ghost.x,y:ghost.y,rot:placing.rot,name:""};
+    drawBuilding(fake,t);
+    ctx.globalAlpha=1;
+  }
+  drawStreetLights(t);
+  // velo nocturno suave sobre el recinto (las luces ya brillan encima en su dibujo)
+  if(darkness>0.02){
+    ctx.globalCompositeOperation="multiply";
+    ctx.fillStyle="rgba("+Math.round(255-darkness*70)+","+Math.round(255-darkness*72)+","+Math.round(255-darkness*30)+",1)";
+    ctx.fillRect(-4000,-4000,8000,8000);
+    ctx.globalCompositeOperation="source-over";
+  }
+  // partículas y textos flotantes (en coordenadas del mundo)
+  for(const pt of particles){
+    ctx.globalAlpha=Math.max(0,1-pt.age/pt.life);
+    circleAt(pt.x,pt.y,pt.size,pt.color);
+  }
+  ctx.globalAlpha=1;
+  ctx.font="800 13px 'Trebuchet MS',sans-serif"; ctx.textAlign="center";
+  for(const f of floaters){
+    ctx.globalAlpha=Math.max(0,1-f.age/1.6);
+    ctx.fillStyle=f.color;
+    ctx.strokeStyle="rgba(255,248,236,.9)"; ctx.lineWidth=3;
+    ctx.strokeText(f.text,f.x,f.y-f.age*26);
+    ctx.fillText(f.text,f.x,f.y-f.age*26);
+  }
+  ctx.globalAlpha=1;
+  ctx.restore();
+}
+
+/* ================= Interfaz ================= */
+const $=id=>document.getElementById(id);
+let toastTimer=null;
+function toast(msg,ms){
+  const el=$("toast");
+  el.textContent=msg; el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove("show"), ms||2800);
+}
+function updateHUD(){
+  recompute();
+  $("hudMoney").textContent=fmt(S.money)+" €";
+  $("hudIncome").textContent=(derived.income<10? derived.income.toFixed(1).replace(".",",") : fmt(derived.income))+" €/s";
+  $("hudVisitors").textContent=fmt(derived.visitors);
+  $("hudDay").textContent=S.day;
+  const lvl=derived.level;
+  const cur=LEVEL_POP[lvl-1], next=LEVEL_POP[lvl];
+  $("hudLevelLab").textContent="Nivel "+lvl+(next? " · ⭐ "+derived.pop+"/"+next : " · ¡máximo!");
+  $("levelBar").style.width=(next? Math.min(100,(derived.pop-cur)/(next-cur)*100):100)+"%";
+  const exp=EXPANSIONS[S.expansion];
+  $("expandPrice").textContent= exp? fmt(exp.price)+" €" : "recinto máximo";
+  const pending=MISSIONS.some(m=>!S.missionsDone.includes(m.id));
+  $("missionBadge").style.display=pending? "flex":"none";
+}
+let currentTab="casetas";
+function renderCatalog(){
+  recompute();
+  const grid=$("catalogGrid");
+  grid.innerHTML="";
+  for(const type of Object.keys(CAT)){
+    const c=CAT[type];
+    if(c.cat!==currentTab) continue;
+    const locked=derived.level<c.lvl;
+    const poor=S.money<c.price;
+    const btn=document.createElement("button");
+    btn.className="card"+(locked?" locked":"")+(poor&&!locked?" poor":"");
+    btn.innerHTML=
+      '<span class="swatch" style="background:'+c.sw+'">'+c.ico+'</span>'+
+      '<span class="cname">'+c.name+'</span>'+
+      '<span class="cdesc">'+c.desc+'</span>'+
+      '<span class="cmeta">'+c.w+"×"+c.h+" casillas · ⭐+"+c.pop+(c.income? " · "+c.income+" €/s":"")+'</span>'+
+      '<span class="cprice">'+(locked? "🔒 Nivel "+c.lvl : fmt(c.price)+" €")+'</span>';
+    btn.addEventListener("click",()=>{
+      if(locked){ toast("🔒 "+c.name+" se desbloquea en el nivel "+c.lvl+". Sube tu popularidad ⭐ construyendo más."); return; }
+      if(S.money<c.price){ toast("💸 No tienes dinero suficiente: "+c.name+" cuesta "+fmt(c.price)+" € y tienes "+fmt(S.money)+" €."); return; }
+      startPlacing(type);
+    });
+    grid.appendChild(btn);
+  }
+}
+function renderMissions(){
+  const list=$("missionList");
+  list.innerHTML="";
+  for(const m of MISSIONS){
+    const done=S.missionsDone.includes(m.id);
+    const div=document.createElement("div");
+    div.className="mission"+(done?" done":"");
+    div.innerHTML='<div class="mIco">'+(done?"✅":m.ico)+'</div>'+
+      '<div class="mTxt"><b>'+m.name+'</b><span>'+m.desc+'</span></div>'+
+      '<div class="mRew">'+(done?"Hecha":"+"+fmt(m.reward)+" €")+'</div>';
+    list.appendChild(div);
+  }
+}
+function checkMissions(){
+  recompute();
+  let changed=false;
+  for(const m of MISSIONS){
+    if(S.missionsDone.includes(m.id)) continue;
+    let ok=false;
+    try{ ok=m.test(S); }catch(e){}
+    if(ok){
+      S.missionsDone.push(m.id);
+      S.money+=m.reward; changed=true;
+      toast("🎯 ¡Misión cumplida: "+m.name+"! +"+fmt(m.reward)+" €",3600);
+      const c=P(S.gridW/2,S.gridH/2,90);
+      burst(c[0],c[1],["#ff5964","#ffe74c","#6bf178","#35a7ff","#f9c74f"],46,120,1.4,150);
+    }
+  }
+  if(changed){ updateHUD(); renderMissions(); save(); }
+}
+let lastLevel=1;
+function checkLevelUp(){
+  recompute();
+  if(derived.level>lastLevel){
+    lastLevel=derived.level;
+    const unlocked=Object.values(CAT).filter(c=>c.lvl===derived.level).map(c=>c.name);
+    toast("⭐ ¡Nivel "+derived.level+"!"+(unlocked.length? " Desbloqueado: "+unlocked.join(", ")+"." : ""),4200);
+    const c=P(S.gridW/2,S.gridH/2,110);
+    burst(c[0],c[1],["#f9c74f","#ff5964","#ffffff"],60,150,1.6,160);
+  }
+}
+
+/* ---------- Colocar / mover / vender ---------- */
+function startPlacing(type,moving){
+  placing={ type:type, rot: moving? moving.rot:0, movingId: moving? moving.id:null,
+            orig: moving? {x:moving.x,y:moving.y,rot:moving.rot}:null };
+  ghost=null;
+  selectedId=null; $("selBar").classList.remove("show");
+  $("catalogSheet").classList.remove("open");
+  $("missionSheet").classList.remove("open");
+  const c=CAT[type];
+  $("placeTitle").textContent=(moving? "Mover: ":"Colocar: ")+c.ico+" "+c.name;
+  $("placeHint").textContent="Toca una casilla libre del albero (verde = cabe, rojo = no cabe) y pulsa Colocar. Arrastra para ajustar; pellizca para zoom.";
+  $("btnConfirmPlace").textContent=moving? "✓ Dejar aquí":"✓ Colocar";
+  $("btnConfirmPlace").disabled=true;
+  $("placeBar").classList.add("show");
+  // fantasma inicial en el primer hueco válido cerca del centro
+  if(moving){
+    ghost={x:moving.x,y:moving.y,valid:true};
+  } else {
+    const d=dims(type,0);
+    outer:
+    for(let r=0;r<Math.max(S.gridW,S.gridH);r++){
+      for(let y=0;y+d.h<=S.gridH;y++) for(let x=0;x+d.w<=S.gridW;x++){
+        if(Math.abs(x+d.w/2-S.gridW/2)+Math.abs(y+d.h/2-S.gridH/2)>r) continue;
+        if(canPlace(type,x,y,0,null)){ ghost={x:x,y:y,valid:true}; break outer; }
+      }
+    }
+  }
+  if(ghost && ghost.valid){
+    $("btnConfirmPlace").disabled=false;
+    $("placeHint").textContent="✅ El fantasma verde marca un hueco válido. Toca otra casilla si lo quieres en otro sitio y pulsa Colocar.";
+  }
+}
+function endPlacing(){
+  placing=null; ghost=null;
+  $("placeBar").classList.remove("show");
+}
+function cancelPlacing(){
+  if(placing && placing.movingId!=null){
+    const b=S.buildings.find(x=>x.id===placing.movingId);
+    if(b && placing.orig){ b.x=placing.orig.x; b.y=placing.orig.y; b.rot=placing.orig.rot; }
+  }
+  endPlacing();
+  updateHUD();
+}
+function setGhostFromScreen(sx,sy){
+  if(!placing) return;
+  const wx=(sx-cam.x)/cam.scale, wy=(sy-cam.y)/cam.scale;
+  const gx=(wx/(TILE_W/2)+wy/(TILE_H/2))/2;
+  const gy=(wy/(TILE_H/2)-wx/(TILE_W/2))/2;
+  const d=dims(placing.type,placing.rot);
+  const tx=Math.round(gx-d.w/2), ty=Math.round(gy-d.h/2);
+  ghost={ x:tx, y:ty, valid:canPlace(placing.type,tx,ty,placing.rot,placing.movingId) };
+  $("btnConfirmPlace").disabled=!ghost.valid;
+  $("placeHint").textContent=ghost.valid
+    ? "✅ Ahí cabe. Pulsa Colocar o toca otra vez la misma casilla."
+    : "🚫 Ahí no cabe: busca un hueco libre fuera de las calles.";
+}
+function confirmPlacing(){
+  if(!placing||!ghost||!ghost.valid) return;
+  const c=CAT[placing.type];
+  if(placing.movingId!=null){
+    const b=S.buildings.find(x=>x.id===placing.movingId);
+    if(b){ b.x=ghost.x; b.y=ghost.y; b.rot=placing.rot; selectBuilding(b.id); }
+    toast("✋ "+c.name+": nueva ubicación guardada.");
+  } else {
+    if(S.money<c.price){ toast("💸 No tienes dinero suficiente para "+c.name+"."); endPlacing(); return; }
+    S.money-=c.price;
+    const b={ id:S.nextId++, type:placing.type, x:ghost.x, y:ghost.y, rot:placing.rot, name:"" };
+    if(c.cat==="casetas"){
+      b.name=CASETA_NAMES[S.casetaCount % CASETA_NAMES.length];
+      S.casetaCount++;
+    }
+    S.buildings.push(b);
+    const ctr=centerOf(b);
+    addFloater(ctr.cx,ctr.cy,"-"+fmt(c.price)+" €","#c0392b");
+    toast(c.ico+" "+(b.name? "Caseta «"+b.name+"» montada. ¡A bailar sevillanas!" : c.name+" montado. ¡Que empiece la fiesta!"));
+  }
+  endPlacing();
+  updateHUD(); checkLevelUp(); checkMissions(); save();
+}
+function selectBuilding(id){
+  const b=S.buildings.find(x=>x.id===id);
+  if(!b){ selectedId=null; $("selBar").classList.remove("show"); return; }
+  selectedId=id;
+  const c=CAT[b.type];
+  $("selTitle").textContent=c.ico+" "+(b.name? "Caseta «"+b.name+"»" : c.name);
+  $("selInfo").textContent=(c.income? c.income+" €/s · ":"")+"⭐+"+c.pop+" popularidad";
+  $("btnSell").textContent="Vender +"+fmt(c.price*0.7)+" €";
+  const isCaseta=c.cat==="casetas";
+  $("selNameRow").classList.toggle("show",isCaseta);
+  if(isCaseta) $("selNameInput").value=b.name||"";
+  $("selBar").classList.add("show");
+}
+function deselect(){ selectedId=null; $("selBar").classList.remove("show"); }
+
+/* ---------- Confirmación genérica ---------- */
+let confirmCb=null;
+function askConfirm(title,text,cb){
+  $("confirmTitle").textContent=title;
+  $("confirmText").textContent=text;
+  confirmCb=cb;
+  $("confirmOverlay").classList.add("show");
+}
+$("btnConfirmNo").addEventListener("click",()=>{ $("confirmOverlay").classList.remove("show"); confirmCb=null; });
+$("btnConfirmYes").addEventListener("click",()=>{
+  $("confirmOverlay").classList.remove("show");
+  if(confirmCb) confirmCb();
+  confirmCb=null;
+});
+
+/* ---------- Sonido WebAudio (opcional, apagado por defecto) ---------- */
+let audioCtx=null, audioTimer=null, noteStep=0;
+const MELODY=[523,659,784,659,880,784,659,587,523,659,784,1047,880,784,659,587];
+function playNote(freq,when,dur,vol,type){
+  const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type=type||"triangle"; o.frequency.value=freq;
+  g.gain.setValueAtTime(0,when);
+  g.gain.linearRampToValueAtTime(vol,when+0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001,when+dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(when); o.stop(when+dur+0.05);
+}
+function castanet(when){
+  const len=audioCtx.sampleRate*0.04;
+  const buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate);
+  const data=buf.getChannelData(0);
+  for(let i=0;i<len;i++) data[i]=(Math.random()*2-1)*(1-i/len);
+  const src=audioCtx.createBufferSource(); src.buffer=buf;
+  const f=audioCtx.createBiquadFilter(); f.type="bandpass"; f.frequency.value=3200;
+  const g=audioCtx.createGain(); g.gain.value=0.12;
+  src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+  src.start(when);
+}
+function setSound(on){
+  S.sound=on;
+  $("btnSound").textContent=on? "🔊":"🔇";
+  $("btnSound").classList.toggle("on",on);
+  if(on){
+    if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+    if(audioCtx){
+      audioCtx.resume();
+      noteStep=0;
+      clearInterval(audioTimer);
+      audioTimer=setInterval(()=>{
+        if(!S.sound||document.hidden) return;
+        const now=audioCtx.currentTime+0.03;
+        playNote(MELODY[noteStep%MELODY.length],now,0.34,0.09);
+        if(noteStep%4===0) playNote(262,now,0.5,0.06,"sine");
+        if(noteStep%2===0) castanet(now);
+        noteStep++;
+      },300);
+      toast("🔊 Ambiente de feria activado: guitarrilla y castañuelas.");
+    }
+  } else {
+    clearInterval(audioTimer);
+    toast("🔇 Sonido apagado.");
+  }
+  save();
+}
+
+/* ================= Controles táctiles / ratón / teclado ================= */
+const pointers=new Map();
+let dragStart=null, camStart=null, moved=false, pinchDist=0, lastTap=0, lastTapPos=null;
+function screenToGrid(sx,sy){
+  const wx=(sx-cam.x)/cam.scale, wy=(sy-cam.y)/cam.scale;
+  return { gx:(wx/(TILE_W/2)+wy/(TILE_H/2))/2, gy:(wy/(TILE_H/2)-wx/(TILE_W/2))/2 };
+}
+canvas.addEventListener("pointerdown",e=>{
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===1){
+    dragStart={x:e.clientX,y:e.clientY}; camStart={x:cam.x,y:cam.y}; moved=false;
+    if(placing) setGhostFromScreen(e.clientX,e.clientY);
+  } else if(pointers.size===2){
+    const pts=[...pointers.values()];
+    pinchDist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    moved=true;
+  }
+});
+canvas.addEventListener("pointermove",e=>{
+  if(!pointers.has(e.pointerId)) {
+    if(placing && e.pointerType==="mouse") setGhostFromScreen(e.clientX,e.clientY);
+    return;
+  }
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){
+    const pts=[...pointers.values()];
+    const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    const midX=(pts[0].x+pts[1].x)/2, midY=(pts[0].y+pts[1].y)/2;
+    if(pinchDist>0){
+      const factor=d/pinchDist;
+      zoomAt(midX,midY,factor);
+    }
+    pinchDist=d; moved=true;
+    return;
+  }
+  if(pointers.size===1 && dragStart){
+    const dx=e.clientX-dragStart.x, dy=e.clientY-dragStart.y;
+    if(Math.hypot(dx,dy)>9) moved=true;
+    if(moved){
+      if(placing) setGhostFromScreen(e.clientX,e.clientY);
+      else { cam.x=camStart.x+dx; cam.y=camStart.y+dy; }
+    }
+  }
+});
+function endPointer(e){
+  const wasDown=pointers.has(e.pointerId);
+  pointers.delete(e.pointerId);
+  if(pointers.size<2) pinchDist=0;
+  if(!wasDown || pointers.size>0) return;
+  if(!moved){
+    handleTap(e.clientX,e.clientY);
+  } else if(placing){
+    setGhostFromScreen(e.clientX,e.clientY);
+  }
+  dragStart=null;
+}
+canvas.addEventListener("pointerup",endPointer);
+canvas.addEventListener("pointercancel",endPointer);
+function handleTap(sx,sy){
+  const now=performance.now();
+  if(placing){
+    const prev=ghost? {x:ghost.x,y:ghost.y}:null;
+    setGhostFromScreen(sx,sy);
+    if(prev && ghost && prev.x===ghost.x && prev.y===ghost.y && ghost.valid){
+      confirmPlacing();
+    }
+    return;
+  }
+  // doble toque: centrar
+  if(now-lastTap<330 && lastTapPos && Math.hypot(sx-lastTapPos.x,sy-lastTapPos.y)<44){
+    fitCamera(); toast("🎥 Cámara centrada en el recinto.");
+    lastTap=0; return;
+  }
+  lastTap=now; lastTapPos={x:sx,y:sy};
+  const g=screenToGrid(sx,sy);
+  const b=buildingAt(Math.floor(g.gx),Math.floor(g.gy));
+  if(b) selectBuilding(b.id);
+  else deselect();
+}
+function zoomAt(sx,sy,factor){
+  const newScale=Math.max(0.28,Math.min(2.4,cam.scale*factor));
+  const k=newScale/cam.scale;
+  cam.x=sx-(sx-cam.x)*k;
+  cam.y=sy-(sy-cam.y)*k;
+  cam.scale=newScale;
+}
+canvas.addEventListener("wheel",e=>{
+  e.preventDefault();
+  zoomAt(e.clientX,e.clientY, e.deltaY<0? 1.12:0.89);
+},{passive:false});
+window.addEventListener("keydown",e=>{
+  if(e.target && (e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")) return;
+  const step=46;
+  if(placing && ghost && e.key.indexOf("Arrow")===0){
+    e.preventDefault();
+    if(e.key==="ArrowLeft") ghost.x--;
+    else if(e.key==="ArrowRight") ghost.x++;
+    else if(e.key==="ArrowUp") ghost.y--;
+    else if(e.key==="ArrowDown") ghost.y++;
+    ghost.valid=canPlace(placing.type,ghost.x,ghost.y,placing.rot,placing.movingId);
+    $("btnConfirmPlace").disabled=!ghost.valid;
+    $("placeHint").textContent=ghost.valid? "✅ Ahí cabe. Pulsa Colocar o Enter." : "🚫 Ahí no cabe: sigue moviendo con las flechas.";
+  }
+  else if(e.key==="Tab" && S.buildings.length){
+    e.preventDefault();
+    const idx=S.buildings.findIndex(b=>b.id===selectedId);
+    selectBuilding(S.buildings[(idx+1)%S.buildings.length].id);
+  }
+  else if(e.key==="ArrowLeft") cam.x+=step;
+  else if(e.key==="ArrowRight") cam.x-=step;
+  else if(e.key==="ArrowUp") cam.y+=step;
+  else if(e.key==="ArrowDown") cam.y-=step;
+  else if(e.key==="+"||e.key==="=") zoomAt(VW/2,VH/2,1.15);
+  else if(e.key==="-") zoomAt(VW/2,VH/2,0.87);
+  else if(e.key==="Escape"){ if(placing) cancelPlacing(); else deselect(); closeSheets(); }
+  else if(e.key==="r"||e.key==="R"){ if(placing) rotatePlacing(); }
+  else if(e.key==="b"||e.key==="B"){ openCatalog(); }
+  else if(e.key==="Enter"&&placing) confirmPlacing();
+});
+
+/* ================= Botones ================= */
+function closeSheets(){
+  $("catalogSheet").classList.remove("open");
+  $("missionSheet").classList.remove("open");
+}
+function openCatalog(){
+  renderCatalog();
+  $("missionSheet").classList.remove("open");
+  $("catalogSheet").classList.add("open");
+}
+$("btnBuild").addEventListener("click",openCatalog);
+$("btnCloseCatalog").addEventListener("click",closeSheets);
+$("btnMissions").addEventListener("click",()=>{
+  renderMissions();
+  $("catalogSheet").classList.remove("open");
+  $("missionSheet").classList.add("open");
+});
+$("btnCloseMissions").addEventListener("click",closeSheets);
+document.querySelectorAll(".tab").forEach(tab=>{
+  tab.addEventListener("click",()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+    tab.classList.add("on");
+    currentTab=tab.dataset.tab;
+    renderCatalog();
+  });
+});
+function rotatePlacing(){
+  if(!placing) return;
+  placing.rot=(placing.rot+1)%4;
+  if(ghost){
+    const d=dims(placing.type,placing.rot);
+    ghost.valid=canPlace(placing.type,ghost.x,ghost.y,placing.rot,placing.movingId);
+    $("btnConfirmPlace").disabled=!ghost.valid;
+    $("placeHint").textContent=ghost.valid? "✅ Girado y ahí cabe. Pulsa Colocar." : "🚫 Girado así no cabe ahí: mueve el fantasma.";
+  }
+}
+$("btnRotate").addEventListener("click",rotatePlacing);
+$("btnCancelPlace").addEventListener("click",cancelPlacing);
+$("btnConfirmPlace").addEventListener("click",confirmPlacing);
+$("btnCloseSel").addEventListener("click",deselect);
+$("btnMove").addEventListener("click",()=>{
+  const b=S.buildings.find(x=>x.id===selectedId);
+  if(b) startPlacing(b.type,b);
+});
+$("btnRotateSel").addEventListener("click",()=>{
+  const b=S.buildings.find(x=>x.id===selectedId);
+  if(!b) return;
+  const newRot=(b.rot+1)%4;
+  if(canPlace(b.type,b.x,b.y,newRot,b.id)){
+    b.rot=newRot; toast("🔄 Girado."); save();
+  } else toast("🚫 No se puede girar aquí: no hay sitio. Muévelo a un hueco más grande.");
+});
+$("btnSell").addEventListener("click",()=>{
+  const b=S.buildings.find(x=>x.id===selectedId);
+  if(!b) return;
+  const c=CAT[b.type];
+  const refund=Math.floor(c.price*0.7);
+  askConfirm("Vender "+c.name,"¿Seguro que quieres vender "+(b.name? "la caseta «"+b.name+"»":c.name)+" por "+fmt(refund)+" €?",()=>{
+    S.buildings=S.buildings.filter(x=>x.id!==b.id);
+    S.money+=refund;
+    deselect(); updateHUD(); checkMissions(); save();
+    toast("💶 Vendido por "+fmt(refund)+" €.");
+  });
+});
+$("btnRename").addEventListener("click",()=>{
+  const b=S.buildings.find(x=>x.id===selectedId);
+  if(!b) return;
+  const name=$("selNameInput").value.trim();
+  if(!name){ toast("✏️ Escribe un nombre para la caseta."); return; }
+  b.name=name.slice(0,26);
+  selectBuilding(b.id); save();
+  toast("🎪 Ahora se llama «"+b.name+"».");
+});
+$("btnExpand").addEventListener("click",()=>{
+  const exp=EXPANSIONS[S.expansion];
+  if(!exp){ toast("🗺️ Tu recinto ya es el más grande posible. ¡Qué feria!"); return; }
+  if(S.money<exp.price){
+    toast("💸 Ampliar el terreno cuesta "+fmt(exp.price)+" € y tienes "+fmt(S.money)+" €. Sigue ganando con tus atracciones.");
+    return;
+  }
+  askConfirm("Ampliar el recinto","¿Comprar más terreno de albero por "+fmt(exp.price)+" €? El recinto crecerá a "+exp.w+"×"+exp.h+" casillas.",()=>{
+    S.money-=exp.price;
+    // desplazar edificios para mantenerlos en su cuadrante al crecer la cruz de calles
+    const dx=Math.floor(exp.w/2)-streetX(), dy=Math.floor(exp.h/2)-streetY();
+    for(const b of S.buildings){
+      const d=dims(b.type,b.rot);
+      if(b.x>=streetX()) b.x+=dx;
+      if(b.y>=streetY()) b.y+=dy;
+      b.x=Math.max(0,Math.min(b.x,exp.w-d.w));
+      b.y=Math.max(0,Math.min(b.y,exp.h-d.h));
+    }
+    S.gridW=exp.w; S.gridH=exp.h; S.expansion++;
+    agents=[];
+    fitCamera(); updateHUD(); save();
+    toast("🗺️ ¡Recinto ampliado! Más albero para casetas y atracciones.");
+  });
+});
+$("btnDayNight").addEventListener("click",()=>{
+  if(dayMode==="auto"){ dayMode="dia"; $("btnDayNight").textContent="☀️"; toast("☀️ Día fijo. Pulsa otra vez para noche."); }
+  else if(dayMode==="dia"){ dayMode="noche"; $("btnDayNight").textContent="🌙"; toast("🌙 Noche de feria: luces encendidas."); }
+  else { dayMode="auto"; $("btnDayNight").textContent="🌤️"; toast("🌤️ Ciclo automático de día y noche."); }
+});
+$("btnAlumbrao").addEventListener("click",()=>{
+  alumbraoUntil=performance.now()+26000;
+  S.alumbraoDone=true;
+  dayMode="auto"; $("btnDayNight").textContent="🌤️";
+  toast("✨ ¡EL ALUMBRAO! Se encienden todas las luces de la feria.",3800);
+  const colors=["#ff5964","#ffe74c","#6bf178","#35a7ff","#ff9f1c","#ffffff"];
+  for(let i=0;i<5;i++){
+    setTimeout(()=>{
+      const gx=1+Math.random()*(S.gridW-2), gy=1+Math.random()*(S.gridH-2);
+      const p=P(gx,gy,150+Math.random()*70);
+      burst(p[0],p[1],colors,S.quality==="alta"?42:22,130,1.5,120);
+    },i*420);
+  }
+  checkMissions(); save();
+});
+$("btnSound").addEventListener("click",()=>setSound(!S.sound));
+$("btnQuality").addEventListener("click",()=>{
+  S.quality = S.quality==="alta"? "media":"alta";
+  resize();
+  toast(S.quality==="alta"
+    ? "⚙️ Calidad ALTA: más visitantes y partículas."
+    : "⚙️ Calidad MEDIA: menos visitantes y partículas, va más suave en el móvil.");
+  save();
+});
+$("btnHelp").addEventListener("click",()=>$("helpOverlay").classList.add("show"));
+$("btnCloseHelp").addEventListener("click",()=>$("helpOverlay").classList.remove("show"));
+$("btnReset").addEventListener("click",()=>{
+  askConfirm("Reiniciar partida","Se borrará tu feria guardada (dinero, construcciones y nivel) y empezarás de cero. ¿Seguro?",()=>{
+    try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+    const keepSound=false;
+    S=freshState(); S.sound=keepSound;
+    agents=[]; particles=[]; floaters=[];
+    endPlacing(); deselect(); closeSheets();
+    $("helpOverlay").classList.remove("show");
+    lastLevel=1; dayMode="auto"; alumbraoUntil=0;
+    $("btnDayNight").textContent="🌤️"; $("btnSound").textContent="🔇"; $("btnSound").classList.remove("on");
+    resize(); fitCamera(); updateHUD(); renderCatalog(); renderMissions(); save();
+    toast("🆕 Feria nueva: tienes "+fmt(S.money)+" € para tu primera caseta y una atracción.");
+    showTutorial();
+  });
+});
+
+/* ---------- Tutorial ---------- */
+const TUT=[
+  {t:"1 · Monta tu feria 🏗️", x:"Pulsa el botón rojo «Construir», elige una caseta o una atracción y toca una casilla libre del albero para colocarla. Empiezas con 1.300 €: te llega para una caseta y el tiovivo."},
+  {t:"2 · Gana dinero 💶", x:"Los visitantes pasean por las calles y pagan en tus casetas y atracciones. Cuanta más popularidad ⭐, más gente viene y más ganas por segundo. Completa misiones 🎯 para premios extra."},
+  {t:"3 · Hazla crecer ✨", x:"Sube de nivel para desbloquear la noria, la montaña rusa y la portada. De noche pulsa ✨ para el alumbrao, y compra terreno 🗺️ cuando el recinto se llene. Arrastra para mover la cámara y pellizca para zoom."}
+];
+let tutStep=0;
+function showTutorial(){
+  tutStep=0; paintTutorial();
+  $("tutorialOverlay").classList.add("show");
+}
+function paintTutorial(){
+  $("tutTitle").textContent=TUT[tutStep].t;
+  $("tutText").textContent=TUT[tutStep].x;
+  $("btnTutNext").textContent= tutStep===TUT.length-1? "¡A jugar! 🎉":"Siguiente ➜";
+}
+$("btnTutNext").addEventListener("click",()=>{
+  tutStep++;
+  if(tutStep>=TUT.length){
+    $("tutorialOverlay").classList.remove("show");
+    S.tutorialSeen=true; save();
+  } else paintTutorial();
+});
+$("btnTutSkip").addEventListener("click",()=>{
+  $("tutorialOverlay").classList.remove("show");
+  S.tutorialSeen=true; save();
+});
+
+/* ================= Bucle principal ================= */
+let lastFrame=performance.now(), hudTimer=0, saveTimer=0, floaterTimer=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(0.05,(now-lastFrame)/1000);
+  lastFrame=now;
+  if(started && !document.hidden){
+    // ingresos
+    recompute();
+    const gain=derived.income*dt;
+    S.money+=gain; S.totalEarned+=gain;
+    // reloj de la feria: un día cada 150 s
+    S.dayTime+=dt/150;
+    if(S.dayTime>=1){ S.dayTime-=1; S.day++; toast("🌅 ¡Día "+S.day+" de feria! Que siga la fiesta."); }
+    const target=targetDarkness(now);
+    darkness+=(target-darkness)*Math.min(1,dt*1.6);
+    updateAgents(dt);
+    // partículas
+    for(const pt of particles){ pt.age+=dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vy+=pt.grav*dt; }
+    particles=particles.filter(pt=>pt.age<pt.life);
+    for(const f of floaters) f.age+=dt;
+    floaters=floaters.filter(f=>f.age<1.7);
+    // +€ flotantes de vez en cuando
+    floaterTimer+=dt;
+    if(floaterTimer>2.6 && S.buildings.length){
+      floaterTimer=0;
+      const earners=S.buildings.filter(b=>CAT[b.type].income>0);
+      if(earners.length){
+        const b=earners[(Math.random()*earners.length)|0];
+        const ctr=centerOf(b);
+        addFloater(ctr.cx,ctr.cy,"+€","#1e7a34");
+      }
+    }
+    hudTimer+=dt;
+    if(hudTimer>0.25){ hudTimer=0; updateHUD(); checkMissions(); }
+    saveTimer+=dt;
+    if(saveTimer>6){ saveTimer=0; save(); }
+  }
+  render(now);
+}
+
+/* ================= Inicio ================= */
+function init(){
+  const hadSave=load();
+  resize();
+  fitCamera();
+  recompute();
+  lastLevel=derived.level;
+  updateHUD(); renderCatalog(); renderMissions();
+  if(S.sound){ S.sound=false; } // el sonido siempre arranca apagado hasta que lo pulses
+  $("btnSound").textContent="🔇";
+  if(hadSave && S.buildings.length){
+    $("btnStart").textContent="▶ Continuar mi feria (día "+S.day+")";
+  }
+  requestAnimationFrame(loop);
+}
+$("btnStartHelp").addEventListener("click",()=>$("helpOverlay").classList.add("show"));
+$("btnStart").addEventListener("click",()=>{
+  $("startScreen").classList.add("hide");
+  started=true;
+  fitCamera();
+  if(!S.tutorialSeen) showTutorial();
+  else toast("🎪 ¡A la feria! Construye, gana dinero y enciende el alumbrao ✨.");
+});
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) save(); });
+window.addEventListener("beforeunload",save);
+init();
+
+/* API pequeña para comprobaciones */
+window.MiFeria={
+  state:()=>S, derived:()=>derived, catalog:CAT,
+  place:(type,x,y,rot)=>{
+    if(!CAT[type]||!canPlace(type,x,y,rot||0,null)) return false;
+    if(S.money<CAT[type].price) return false;
+    S.money-=CAT[type].price;
+    const b={id:S.nextId++,type:type,x:x,y:y,rot:rot||0,name:""};
+    if(CAT[type].cat==="casetas"){ b.name=CASETA_NAMES[S.casetaCount%CASETA_NAMES.length]; S.casetaCount++; }
+    S.buildings.push(b); updateHUD(); checkLevelUp(); checkMissions(); save();
+    return true;
+  },
+  start:()=>{ $("btnStart").click(); }
+};
+</script>
+</body>
+</html>

@@ -33,6 +33,20 @@ También puedes descargar el repositorio completo con **Code → Download ZIP**,
 - Estilo visual original, sin sombras, tal y como nació el juego.
 - Sin cuentas ni servidores: todo se ejecuta en tu dispositivo.
 
+## Mi Feria de Sevilla · Versión 1.0
+
+Primera versión pública de **Mi Feria de Sevilla**, un juego para móvil y navegador en el que montas tu propia feria colocando casetas y atracciones sobre el albero: tiovivo, coches de choque, saltamontes, noria, torre de caída libre y montaña rusa.
+
+Gana dinero con tus visitantes, sube de nivel para desbloquear puestos y decoración, compra más terreno cuando el recinto se llene y, cuando caiga la noche, pulsa el botón del **alumbrao** para encender la feria con fuegos artificiales. Tu partida se guarda en tu dispositivo.
+
+### Cómo jugar
+
+1. Entra en el **release Mi Feria de Sevilla 1.0** de este repositorio.
+2. En **Assets**, descarga `mi-feria-de-sevilla.html`.
+3. Ábrelo con tu navegador y a jugar. Funciona también sin conexión una vez descargado.
+
+También está en la carpeta `feria/` de este repositorio, y en la página principal `index.html` junto a Bloques Tycoon.
+
 ## Tecnología
 
 HTML, CSS y JavaScript, con renderizado 3D mediante WebGL.
